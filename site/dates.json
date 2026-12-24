@@ -1,0 +1,54 @@
+{
+  "": {
+    "hash": "e2d785ee9f195db2",
+    "date": "2026-12-24"
+  },
+  "guide/": {
+    "hash": "c68ff7ca5844ac25",
+    "date": "2026-12-24"
+  },
+  "india-pii/": {
+    "hash": "abbd05ea5f470f4d",
+    "date": "2026-12-24"
+  },
+  "llm/": {
+    "hash": "bde9fe0034f366f9",
+    "date": "2026-12-24"
+  },
+  "presets/": {
+    "hash": "9668c86ad28f5a11",
+    "date": "2026-12-24"
+  },
+  "playground/": {
+    "hash": "63ea89d37fae5047",
+    "date": "2026-12-24"
+  },
+  "openredaction/": {
+    "hash": "e6514b2c2b733067",
+    "date": "2026-12-24"
+  },
+  "accuracy/": {
+    "hash": "82eb96ef8f091bb0",
+    "date": "2026-12-24"
+  },
+  "faq/": {
+    "hash": "92cbe7a93dde88af",
+    "date": "2026-12-24"
+  },
+  "articles/": {
+    "hash": "fb1287c7a7957e30",
+    "date": "2026-12-24"
+  },
+  "articles/mask-aadhaar-nodejs/": {
+    "hash": "c5b05b03608d8272",
+    "date": "2026-12-24"
+  },
+  "articles/remove-pii-before-openai/": {
+    "hash": "c9a6b454f204d1fd",
+    "date": "2026-12-24"
+  },
+  "articles/dpdp-checklist-for-developers/": {
+    "hash": "aa1a134186f88cb3",
+    "date": "2026-12-24"
+  }
+}

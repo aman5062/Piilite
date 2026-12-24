@@ -1,9 +1,33 @@
 // Articles. Every code result shown here is checked in build.mjs.
-import { code, table, h2, REPO } from "./layout.mjs";
+import { code, table, h2, h3, REPO } from "./layout.mjs";
 
 const parent = { path: "articles/", crumb: "Articles" };
 const RULES = "https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf";
 const PIB = "https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf";
+
+const questions = (list) => `${h2("Common questions")}\n${list.map(({ q, a }) => `${h3(q)}\n<p>${a}</p>`).join("\n")}`;
+
+const AADHAAR_FAQ = [
+  { q: "What is the regex for an Aadhaar number in JavaScript?", a: "Use <code>/(?&lt;!\\d)[2-9]\\d{3}([ -]?)\\d{4}\\1\\d{4}(?!\\d)/g</code>. It matches 12 digits starting with 2 to 9, with or without spaces or dashes. Check each match with the Verhoeff checksum, because a regex cannot do that." },
+  { q: "How many digits of an Aadhaar number should stay visible?", a: "The usual format hides the first eight digits and shows the last four, as in XXXX XXXX 5017. UIDAI's own masked Aadhaar does the same." },
+  { q: "Can I check offline that an Aadhaar number is real?", a: "No. The checksum only shows that a number is well formed. Whether it was issued, and to whom, can only be confirmed through UIDAI's own services." },
+  { q: "Is masking the same as encryption?", a: "No. Masking throws digits away, so nobody can get them back from the masked text. Encrypted data can be read again with the key. Use masking for screens and logs, and encryption for the copy you must keep." },
+];
+
+const OPENAI_FAQ = [
+  { q: "Does the answer get worse when names are masked?", a: "Usually not for support replies, summaries or classification, because <code>[NAME_1]</code> still reads as a person. It can matter when the value itself carries meaning, such as judging whether an address is complete. Test with your own prompts." },
+  { q: "Does this work with Claude, Gemini or a local model?", a: "Yes. The manual way works with any model because it only changes text. There are also ready wrappers for Anthropic, the Vercel AI SDK and LangChain." },
+  { q: "Can I ask a model to remove the PII instead?", a: "Only if that model runs on your own servers. If it is a hosted model, the personal data has already left by the time it answers." },
+  { q: "How much time does masking add?", a: "Little. In our test, a question with eight passages and chat history took about 8 ms on a 4-core server, far less than the model call itself." },
+];
+
+const DPDP_FAQ = [
+  { q: "When do the DPDP Rules apply to my app?", a: "Most duties start eighteen months after the rules were published in November 2025, which is mid-May 2027. The rules on the Data Protection Board already apply, and those on consent managers started in November 2026." },
+  { q: "Does the DPDP Act apply to companies outside India?", a: "It can. The Act also covers processing outside India when it is connected to offering goods or services to people in India." },
+  { q: "Is masking required by the DPDP Rules?", a: "Rule 6 requires appropriate data security measures and names masking as one example, next to encryption, obfuscation and virtual tokens. It does not say you must mask every field." },
+  { q: "What is the penalty for a data breach under DPDP?", a: "Up to ₹250 crore for failing to keep reasonable security safeguards, and up to ₹200 crore for not notifying the Board or the affected people." },
+  { q: "How long must logs be kept under the DPDP Rules?", a: "At least one year, unless another law requires something different." },
+];
 
 export const CHECKSUM = `const D = [
   [0,1,2,3,4,5,6,7,8,9], [1,2,3,4,0,6,7,8,9,5], [2,3,4,0,1,7,8,9,5,6], [3,4,0,1,2,8,9,5,6,7], [4,0,1,2,3,9,5,6,7,8],
@@ -26,6 +50,7 @@ const maskAadhaar = (text) =>
 export const articles = [
   {
     path: "articles/mask-aadhaar-nodejs/",
+    image: "og-mask-aadhaar.png",
     parent,
     published: "2026-12-24",
     title: "How to mask Aadhaar numbers in Node.js (with working code)",
@@ -33,6 +58,7 @@ export const articles = [
     h1: "How to mask Aadhaar numbers in Node.js",
     crumb: "Mask Aadhaar in Node.js",
     summary: "A function you can copy, the checksum that makes it reliable, and how to cover logs and JSON.",
+    faq: AADHAAR_FAQ,
     keywords: ["mask aadhaar nodejs", "aadhaar masking javascript", "aadhaar regex", "verhoeff algorithm javascript", "aadhaar validation"],
     body: () => `
 <h1>How to mask Aadhaar numbers in Node.js</h1>
@@ -45,7 +71,7 @@ ${code(CHECKSUM + `
 maskAadhaar("Aadhaar: 4918 3726 5017");
 // Aadhaar: XXXX XXXX 5017`)}
 
-${h2("Why a regex alone is not enough")}
+${h2("Aadhaar regex: why it is not enough alone")}
 <p>Many other numbers have 12 digits: bank references, order numbers, some tracking codes. <code>/\\d{12}/</code> masks all of them, and your support team loses the reference they were looking for.</p>
 <p>The last digit of an Aadhaar number is a checksum, calculated with the Verhoeff algorithm from the other eleven. Checking it removes about nine out of ten random 12-digit numbers. <strong>One in ten still passes by chance</strong>, so for free text you also need to look at the words nearby, such as &ldquo;UTR&rdquo; or &ldquo;order&rdquo;.</p>
 
@@ -91,11 +117,13 @@ ${h2("Before you ship")}
 <li>Ask whether you need the number at all. Data you never stored cannot leak.</li>
 <li>Test with made-up numbers, never a real person's.</li>
 </ul>
+${questions(AADHAAR_FAQ)}
 <p>You can try your own examples in the <a href="../../playground/">playground</a>. It runs in your browser and sends nothing.</p>
 `,
   },
   {
     path: "articles/remove-pii-before-openai/",
+    image: "og-remove-pii.png",
     parent,
     published: "2026-12-24",
     title: "How to remove PII before calling the OpenAI API in Node.js",
@@ -103,6 +131,7 @@ ${h2("Before you ship")}
     h1: "How to remove PII before calling OpenAI",
     crumb: "Remove PII before OpenAI",
     summary: "Swap personal data for placeholders, send the prompt, and restore the real values in the answer.",
+    faq: OPENAI_FAQ,
     keywords: ["remove pii before openai", "redact pii openai nodejs", "anonymize prompt chatgpt api", "mask personal data llm"],
     body: () => `
 <h1>How to remove PII before calling OpenAI</h1>
@@ -161,11 +190,13 @@ ${h2("Places people forget")}
 ${h2("What this does not solve")}
 <p>No detector finds everything. On <a href="../../accuracy/">our own test set</a>, piilite's rules found every ID number, but about 72% of names and 50% of addresses. Unusual names with no clue around them are the hard case. Treat masking as one layer: also send the model only the fields it needs, and check your provider's data retention settings.</p>
 <p>Details can also identify someone without a name. &ldquo;The only dentist in our village&rdquo; has nothing to mask.</p>
+${questions(OPENAI_FAQ)}
 <p>See the <a href="../../llm/">LLM guide</a> for Anthropic, the Vercel AI SDK, LangChain and streaming.</p>
 `,
   },
   {
     path: "articles/dpdp-checklist-for-developers/",
+    image: "og-dpdp.png",
     parent,
     published: "2026-12-24",
     title: "DPDP checklist for developers: what to build before May 2027",
@@ -173,6 +204,7 @@ ${h2("What this does not solve")}
     h1: "DPDP checklist for developers",
     crumb: "DPDP checklist",
     summary: "The DPDP Rules turned into engineering tasks, with the rule number and date for each.",
+    faq: DPDP_FAQ,
     keywords: ["dpdp checklist developers", "dpdp rules 2025", "dpdp act compliance checklist", "dpdp rule 6 masking", "dpdp may 2027"],
     body: () => `
 <h1>DPDP checklist for developers</h1>
@@ -257,6 +289,7 @@ ${h2("If you only have one week")}
 <li>Remove admin access people no longer need.</li>
 <li>Write the breach message and decide who sends it.</li>
 </ol>
+${questions(DPDP_FAQ)}
 <p>Found a mistake on this page? <a href="${REPO}/issues">Tell us</a> and we will correct it.</p>
 `,
   },

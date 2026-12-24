@@ -140,8 +140,8 @@ export function structuredData(page, ctx) {
     about: { "@id": `${SITE}#software` },
     author: { "@id": `${SITE}#author` },
     datePublished: page.published ?? PUBLISHED,
-    dateModified: ctx.today,
-    image: `${SITE}assets/og.png`,
+    dateModified: page.modified,
+    image: `${SITE}assets/${page.image ?? "og.png"}`,
   };
   if (page.path) {
     webPage.breadcrumb = { "@id": `${url}#breadcrumb` };
@@ -171,15 +171,31 @@ export function structuredData(page, ctx) {
   return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
 }
 
+const human = (iso) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+function byline(page, body) {
+  if (!page.published) return "";
+  const minutes = Math.max(1, Math.round(body.replace(/<pre>.*?<\/pre>/gs, " ").replace(/<[^>]+>/g, " ").split(/\s+/).length / 220));
+  return `<p class="byline">By <a href="${AUTHOR.url}" rel="author">${AUTHOR.name}</a> · <time datetime="${page.published}">${human(page.published)}</time> · ${minutes} min read</p>`;
+}
+
+/** Links to other pages at the end of the text: [path, link text] */
+function related(page, root) {
+  if (!page.related?.length) return "";
+  return `<aside class="related"><h2>Read next</h2><ul>${page.related.map(([path, text]) => `<li><a href="${root}${path}">${text}</a></li>`).join("")}</ul></aside>`;
+}
+
 export function render(page, ctx) {
   const root = page.path ? "../".repeat(page.path.split("/").filter(Boolean).length) : "";
   const url = SITE + page.path;
   const title = esc(page.title);
   const desc = esc(page.description);
-  const body = page.body(ctx);
+  const text = page.body(ctx);
+  const body = text.replace("</h1>", () => `</h1>${byline(page, text)}`) + related(page, root);
+  const image = `${SITE}assets/${page.image ?? "og.png"}`;
   const article = page.wide
     ? `<article>${breadcrumbs(page, root)}${body}</article>`
-    : `<div class="page"><article>${breadcrumbs(page, root)}${body}<p class="updated">Last updated <time datetime="${ctx.today}">${ctx.todayHuman}</time> · piilite ${esc(ctx.version)}</p></article>${toc(body)}</div>`;
+    : `<div class="page"><article>${breadcrumbs(page, root)}${body}<p class="updated">Last updated <time datetime="${page.modified}">${human(page.modified)}</time> · piilite ${esc(ctx.version)}</p></article>${toc(body)}</div>`;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -197,15 +213,15 @@ export function render(page, ctx) {
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${desc}">
 <meta property="og:url" content="${url}">
-<meta property="og:image" content="${SITE}assets/og.png">
+<meta property="og:image" content="${image}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="piilite: India-first PII detection and masking for JavaScript">
+<meta property="og:image:alt" content="${page.image ? title : "piilite: India-first PII detection and masking for JavaScript"}">${page.published ? `\n<meta property="article:published_time" content="${page.published}">\n<meta property="article:modified_time" content="${page.modified}">` : ""}
 <meta property="og:locale" content="en_IN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${title}">
 <meta name="twitter:description" content="${desc}">
-<meta name="twitter:image" content="${SITE}assets/og.png">
+<meta name="twitter:image" content="${image}">
 <meta name="theme-color" content="#0f766e" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="${root}assets/favicon.svg" type="image/svg+xml">

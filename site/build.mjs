@@ -2,6 +2,7 @@
 // Run: npm run site
 import { mkdirSync, writeFileSync, readFileSync, copyFileSync, readdirSync, rmSync, existsSync } from "node:fs";
 import { gzipSync } from "node:zlib";
+import { createHash } from "node:crypto";
 import { build } from "esbuild";
 import { Piilite, redact, aadhaar, pan, gstin, PII_TYPES } from "../src/index.js";
 import { render, SITE, REPO, NPM, esc } from "./layout.mjs";
@@ -110,6 +111,33 @@ const ctx = {
   keywords: ["pii detection", "pii redaction", "data masking", "aadhaar", "pan", "gstin", "upi", "dpdp act", "javascript", "typescript", "npm", "llm privacy", "india", "openredaction alternative"],
 };
 
+// Links between docs and articles, so readers and search engines find both
+const A = Object.fromEntries(articles.map((a) => [a.path.split("/")[1], [a.path, a.h1]]));
+const [AADHAAR, OPENAI, DPDP] = [A["mask-aadhaar-nodejs"], A["remove-pii-before-openai"], A["dpdp-checklist-for-developers"]];
+const RELATED = {
+  "": [AADHAAR, OPENAI, DPDP],
+  "guide/": [AADHAAR, OPENAI],
+  "india-pii/": [AADHAAR, DPDP],
+  "llm/": [OPENAI, DPDP],
+  "presets/": [DPDP, AADHAAR],
+  "faq/": [AADHAAR, OPENAI, DPDP],
+  [AADHAAR[0]]: [["india-pii/", "Every Indian ID piilite detects, with formats"], OPENAI, DPDP],
+  [OPENAI[0]]: [["llm/", "LLM guide: streaming, RAG, Anthropic and LangChain"], DPDP, AADHAAR],
+  [DPDP[0]]: [["presets/", "What the DPDP preset masks"], OPENAI, AADHAAR],
+};
+
+// A page's date changes only when its text changes. A new version number alone does not count.
+const DATES = new URL("./dates.json", import.meta.url);
+const old = existsSync(DATES) ? JSON.parse(readFileSync(DATES, "utf8")) : {};
+const dates = {};
+for (const page of pages) {
+  page.related = RELATED[page.path];
+  const hash = createHash("sha256").update(page.title + page.description + page.body({ ...ctx, version: "", gzipKB: "", today: "", todayHuman: "" })).digest("hex").slice(0, 16);
+  dates[page.path] = old[page.path]?.hash === hash ? old[page.path] : { hash, date: ctx.today };
+  page.modified = dates[page.path].date;
+}
+writeFileSync(DATES, JSON.stringify(dates, null, 2) + "\n");
+
 // output
 if (existsSync(OUT)) rmSync(OUT, { recursive: true });
 mkdirSync(new URL("assets/", OUT), { recursive: true });
@@ -131,7 +159,7 @@ writeFileSync(
   new URL("sitemap.xml", OUT),
   `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${pages.map((p) => `  <url><loc>${SITE}${p.path}</loc><lastmod>${ctx.today}</lastmod><changefreq>${p.path ? "monthly" : "weekly"}</changefreq><priority>${p.path ? "0.8" : "1.0"}</priority></url>`).join("\n")}
+${pages.map((p) => `  <url><loc>${SITE}${p.path}</loc><lastmod>${p.modified}</lastmod><changefreq>${p.path ? "monthly" : "weekly"}</changefreq><priority>${p.path ? "0.8" : "1.0"}</priority></url>`).join("\n")}
 </urlset>
 `
 );
