@@ -141,6 +141,7 @@ kang khaira khehra mann maan nijjar pannu sahota sangha sarai sekhon sohal sohi 
 alvares andrade barreto braganza carvalho correia costa crasto cunha dcosta dcruz dias dmello fonseca
 furtado lewis lopes machado mascarenhas menezes miranda monteiro noronha rebello saldanha sequeira
 silva soares vaz
+khan khaan begum khatun khatoon bibi rao roy das dey pal sen shaik mohapatra behl lal ram raj dsilva dsa nanda rana
 batliwala bharucha billimoria contractor daruwala engineer godrej irani jeejeebhoy mistry patel sethna
 tata wadia
 borah chetia deka dutta goswami hazarika kakati mahanta medhi phukan rajkhowa sarma talukdar
@@ -148,7 +149,7 @@ borah chetia deka dutta goswami hazarika kakati mahanta medhi phukan rajkhowa sa
 
 // Surnames that are also everyday words, so they only count next to a known first name
 export const AMBIGUOUS_SURNAMES = new Set(
-  "more ram rai ray roy pal paul engineer contractor merchant tata sultan dave lad mane deo bal heer maan mann kang sant gola dias costa silva lewis vaz sarin lal das sen ali rao pai dua rana bose nanda chand gill singh kumar kaur dar mir lone wani kar nath dhar bhat george thomas joseph mathew jacob philip abraham anand gautam bhagat naik modi shah jain pinto lobo".split(" ")
+  "raj dey dsa more ram rai ray roy pal paul engineer contractor merchant tata sultan dave lad mane deo bal heer maan mann kang sant gola dias costa silva lewis vaz sarin lal das sen ali rao pai dua rana bose nanda chand gill singh kumar kaur dar mir lone wani kar nath dhar bhat george thomas joseph mathew jacob philip abraham anand gautam bhagat naik modi shah jain pinto lobo".split(" ")
 );
 
 // First names that are also common words or deity names; never matched alone
@@ -170,5 +171,14 @@ our his her their its i we you he she they it is am are was were be been will sh
 excel word office powerpoint outlook access teams sql azure aws google microsoft python java javascript react
 node angular vue linux windows android ios figma canva tableau power bi git docker kubernetes resume curriculum
 vitae profile summary objective education experience skills projects certifications achievements languages
+everyone everybody folks guys friends world back valued user users member members admin administrator
+hiring manager recruiter colleague colleagues both again default portal dashboard buddy there
 software developer engineer intern student fresher full stack frontend backend data analyst scientist designer
+`.trim().split(/\s+/));
+
+// "Name: Production Server", "Name: Status": what a bare Name label also introduces
+export const THING_WORDS = new Set(`
+production staging development server database cluster container service status default budget report test demo sample
+example untitled unknown none null undefined string text required optional project task template summary premium basic
+standard free enterprise invoice settings config configuration dashboard homepage website app api module feature version
 `.trim().split(/\s+/));

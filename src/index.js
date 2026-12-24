@@ -7,6 +7,9 @@ import { findAddresses } from "./finders/address.js";
 import { resolvePreset } from "./presets.js";
 import { StreamRedactor, redactAsyncIterable, createTransformStream, RestoreStream, restoreAsyncIterable } from "./stream.js";
 import { valueKey, learn, matchKnown } from "./known.js";
+import { hmacHex } from "./hash.js";
+import { walk, scanLeaf } from "./object.js";
+import { digitsOf, isJunkNumber } from "./validators.js";
 
 const finderPatterns = [
   { type: "NAME", find: findNames, priority: 66, severity: "high", region: true },
@@ -23,7 +26,42 @@ const DEFAULTS = {
   maskChar: "X",
   keepLast: 4,
   maxInputSize: 5_000_000,
+  skipFakeNumbers: false,
 };
+
+const MODES = ["placeholder", "mask", "mask-all", "remove", "hash"];
+
+// Values that must not keep any character in "mask" mode
+const FULLY_MASKED = /^(?:PASSWORD|API_KEY|PRIVATE_KEY|JWT|BEARER_TOKEN|CONNECTION_STRING|URL_CREDENTIALS|CVV|OTP|PIN_SECRET|DATE_OF_BIRTH|CARD_EXPIRY)$/;
+
+// A misspelt option must never silently turn protection off
+function checkOptions(o, known) {
+  if (typeof o.mode !== "function" && !MODES.includes(o.mode)) {
+    throw new TypeError(`piilite: unknown mode "${o.mode}". Use one of: ${MODES.join(", ")}, or a function`);
+  }
+  if (o.mode === "hash" && !(typeof o.hashKey === "string" && o.hashKey.length >= 16)) {
+    throw new TypeError('piilite: mode "hash" needs a secret `hashKey` of at least 16 characters (phone numbers and IDs are easy to guess from an unkeyed hash)');
+  }
+  for (const name of ["types", "include", "exclude"]) {
+    if (o[name] == null) continue;
+    if (!Array.isArray(o[name])) throw new TypeError(`piilite: \`${name}\` must be an array of type names`);
+    for (const t of o[name]) {
+      if (known.has(t)) continue;
+      const near = [...known].map((k) => [distance(String(t).toUpperCase(), k), k]).sort((a, b) => a[0] - b[0])[0];
+      throw new TypeError(`piilite: unknown type "${t}" in \`${name}\`.${near && near[0] <= 3 ? ` Did you mean "${near[1]}"?` : ""} See PII_TYPES for the list`);
+    }
+  }
+}
+
+function distance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
 
 function escapeRe(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -31,7 +69,7 @@ function escapeRe(s) {
 
 function mask(value, type, opts) {
   const ch = opts.maskChar;
-  if (opts.mode === "mask-all") return value.replace(/[\p{L}\p{N}]/gu, ch);
+  if (opts.mode === "mask-all" || FULLY_MASKED.test(type)) return value.replace(/[\p{L}\p{N}]/gu, ch);
   if (type === "EMAIL" && value.includes("@")) {
     const [user, domain] = value.split("@");
     return user[0] + ch.repeat(Math.max(1, user.length - 1)) + "@" + domain;
@@ -55,6 +93,7 @@ export class Piilite {
     const preset = resolvePreset(options.preset);
     this.options = { ...DEFAULTS, ...preset, ...options };
     const { types, exclude, include = [], customPatterns = [] } = this.options;
+    checkOptions(this.options, new Set([...PII_TYPES, ...customPatterns.map((p) => p.type)]));
     let patterns = [...builtinPatterns, ...customPatterns];
     // opt-in types (LOCATION) only run when named in `types` or `include`
     patterns = patterns.filter((p) => !p.optIn || include.includes(p.type) || types?.includes(p.type));
@@ -68,8 +107,24 @@ export class Piilite {
   scan(text) {
     if (typeof text !== "string" || !text) return [];
     return findAll(text, this.patterns, this.options)
-      .filter((d) => !this.allow.some((re) => re.test(d.value)))
+      .filter((d) => !this.isAllowed(d.value))
       .map(({ pattern, ...d }) => d);
+  }
+
+  /** True when this instance looks for `type`. */
+  detects(type) {
+    return (this.typeSet ??= new Set(this.patterns.map((p) => p.type))).has(type);
+  }
+
+  isAllowed(value) {
+    return this.allow.some((re) => {
+      re.lastIndex = 0;
+      return re.test(value);
+    });
+  }
+
+  isTestValue(value) {
+    return this.options.skipFakeNumbers === true && /^[\d\s+().\-]{4,}$/.test(value) && isJunkNumber(digitsOf(value));
   }
 
   /** True when the text contains any PII. */
@@ -79,7 +134,15 @@ export class Piilite {
 
   /** Fresh placeholder state; share one across calls to keep numbering consistent. */
   newState() {
-    return { counters: {}, seen: new Map(), map: {}, known: new Map() };
+    return { counters: {}, seen: new Map(), map: {}, known: new Map(), reserved: new Set(), ambiguous: new Set(), total: 0 };
+  }
+
+  // Text may already contain something like "[NAME_1]" (an older answer, a
+  // template). Those numbers are skipped, so restore() cannot fill them in.
+  #reserve(text, state) {
+    if (this.options.mode !== "placeholder" || !text.includes("_")) return;
+    state.reserved ??= new Set();
+    for (const [p] of text.matchAll(/\[[A-Z][A-Z0-9_]*_\d+\]/g)) if (!Object.hasOwn(state.map, p)) state.reserved.add(p);
   }
 
   /**
@@ -111,20 +174,32 @@ export class Piilite {
       if (placeholder === undefined) {
         if (typeof opts.mode === "function") placeholder = opts.mode(d);
         else if (opts.mode === "placeholder") {
-          state.counters[d.type] = (state.counters[d.type] ?? 0) + 1;
-          placeholder = opts.placeholder
-            ? opts.placeholder(d.type, state.counters[d.type], d.value)
-            : `[${d.type}_${state.counters[d.type]}]`;
-        } else if (opts.mode === "remove") placeholder = "";
+          do {
+            state.counters[d.type] = (state.counters[d.type] ?? 0) + 1;
+            placeholder = opts.placeholder
+              ? opts.placeholder(d.type, state.counters[d.type], d.value)
+              : `[${d.type}_${state.counters[d.type]}]`;
+          } while (!opts.placeholder && state.reserved?.has(placeholder));
+        } else if (opts.mode === "hash") placeholder = `[${d.type}_${hmacHex(opts.hashKey, key).slice(0, 16)}]`;
+        else if (opts.mode === "remove") placeholder = "";
         else placeholder = mask(d.value, d.type, opts);
         state.seen.set(key, placeholder);
-        if (placeholder) state.map[placeholder] = original;
-      } else if (placeholder && /\p{Lu}/u.test(original) && state.map[placeholder] === state.map[placeholder].toLowerCase()) {
+        if (placeholder) {
+          // two numbers can mask to the same text ("XXXXXX6780"); neither can be restored then
+          if (state.ambiguous?.has(placeholder)) {
+            /* already dropped */
+          } else if (Object.hasOwn(state.map, placeholder)) {
+            delete state.map[placeholder];
+            (state.ambiguous ??= new Set()).add(placeholder);
+          } else state.map[placeholder] = original;
+        }
+      } else if (placeholder && Object.hasOwn(state.map, placeholder) && /\p{Lu}/u.test(original) && state.map[placeholder] === state.map[placeholder].toLowerCase()) {
         // restore the best spelling seen: "Rahul Sharma" from a document over "rahul sharma" from the question
         state.map[placeholder] = original;
       }
       out += text.slice(last, d.start) + placeholder;
       last = d.end;
+      state.total = (state.total ?? 0) + 1;
       detections.push({
         type: d.type,
         value: d.value,
@@ -145,6 +220,7 @@ export class Piilite {
   detect(text, state = this.newState(), scanned) {
     const t0 = Date.now();
     const input = typeof text === "string" ? text : "";
+    this.#reserve(input, state);
     const { redacted, detections } = this.apply(input, this.find(input, state, scanned), state);
     const byType = {};
     for (const d of detections) byType[d.type] = (byType[d.type] ?? 0) + 1;
@@ -170,12 +246,49 @@ export class Piilite {
    * first, so a name found in a document is also masked in a question that only
    * says "rahul" (RAG: pass the question, the passages and the history together).
    */
-  detectAll(texts, state = this.newState()) {
+  detectAll(texts, state = this.newState(), scanned) {
     const inputs = texts.map((t) => (typeof t === "string" ? t : ""));
-    const scans = inputs.map((t) => this.scan(t));
+    const scans = scanned ?? inputs.map((t) => this.scan(t));
+    for (const t of inputs) this.#reserve(t, state);
     state.known ??= new Map();
     for (const found of scans) learn(found, state.known);
     return inputs.map((t, i) => this.detect(t, state, scans[i]));
+  }
+
+  /**
+   * scan() plus the async `recognizers` option (an AI name model, an internal
+   * API). Rule matches win where both find something. A recognizer that fails
+   * rejects the call, so unmasked text is never returned by accident.
+   */
+  async scanAsync(text, scanned) {
+    if (typeof text !== "string" || !text) return [];
+    const found = scanned ?? this.scan(text);
+    const extra = (await Promise.all((this.options.recognizers ?? []).map((fn) => fn(text)))).flat();
+    const { types, include = [], exclude = [], minConfidence } = this.options;
+    extra.sort((a, b) => (b.confidence ?? 0.8) - (a.confidence ?? 0.8) || b.end - b.start - (a.end - a.start));
+    const taken = [...found];
+    for (const e of extra) {
+      const confidence = e.confidence ?? 0.8;
+      if (!e.type || !(e.end > e.start) || confidence < minConfidence) continue;
+      if (exclude.includes(e.type) || (types?.length && !types.includes(e.type) && !include.includes(e.type))) continue;
+      const value = text.slice(e.start, e.end);
+      if (this.isAllowed(value) || taken.some((d) => d.start < e.end && e.start < d.end)) continue;
+      taken.push({ type: e.type, value, start: e.start, end: e.end, severity: e.severity ?? "high", confidence });
+    }
+    return taken.sort((a, b) => a.start - b.start);
+  }
+
+  /** detect() that also runs the async `recognizers`. */
+  async detectAsync(text, state = this.newState()) {
+    return this.detect(text, state, await this.scanAsync(text));
+  }
+
+  async redactAsync(text) {
+    return (await this.detectAsync(text)).redacted;
+  }
+
+  async detectAllAsync(texts, state = this.newState(), scanned) {
+    return this.detectAll(texts, state, await Promise.all(texts.map((t, i) => this.scanAsync(t, scanned?.[i]))));
   }
 
   /** detectAll() that returns only the redacted strings. */
@@ -184,30 +297,45 @@ export class Piilite {
   }
 
   /**
-   * Redact every string inside an object or array (e.g. a chat payload or a
-   * tool result). All strings are scanned first and share placeholders, so the
-   * same value always gets the same placeholder. `skipKeys` leaves fields as-is.
+   * Redact every string and long number inside an object or array (a chat
+   * payload, a form, a tool result). All values are scanned first and share
+   * placeholders. Field names count as clues: `{ phone: 9123456780 }` and
+   * `{ password: "hunter2" }` are masked (`fieldNames: false` turns that off).
+   * `skipKeys` leaves fields as they are; `redactKeys` also masks PII in keys.
    */
-  redactObject(value, { skipKeys = [], state = this.newState() } = {}) {
-    const skip = new Set(skipKeys);
-    const strings = [];
-    const collect = (v) => {
-      if (typeof v === "string") strings.push(v);
-      else if (Array.isArray(v)) v.forEach(collect);
-      else if (v && typeof v === "object" && !(v instanceof Date)) for (const [k, x] of Object.entries(v)) if (!skip.has(k)) collect(x);
+  redactObject(value, { skipKeys = [], redactKeys = false, state = this.newState() } = {}) {
+    const job = this.#collect(value, { skipKeys, redactKeys, state });
+    return job.finish(this.detectAll(job.texts, state, job.leaves.map((l) => scanLeaf(this, l))));
+  }
+
+  /** redactObject() that also runs the async `recognizers`. */
+  async redactObjectAsync(value, { skipKeys = [], redactKeys = false, state = this.newState() } = {}) {
+    const job = this.#collect(value, { skipKeys, redactKeys, state });
+    return job.finish(await this.detectAllAsync(job.texts, state, job.leaves.map((l) => scanLeaf(this, l))));
+  }
+
+  #collect(value, { skipKeys, redactKeys, state }) {
+    const leaves = [];
+    const after = [];
+    const onKey = redactKeys ? (k) => this.detect(k, state).redacted : undefined;
+    const result = walk(value, (leaf) => (leaf.done ? after.push(leaf.done) : leaves.push(leaf)), { skipKeys, onKey });
+    return {
+      leaves,
+      texts: leaves.map((l) => l.text),
+      finish: (found) => {
+        found.forEach((r, i) => {
+          // numbers without PII stay numbers
+          if (r.redacted !== leaves[i].text) leaves[i].set(r.redacted);
+        });
+        for (const done of after) done();
+        return { value: result(), redactionMap: state.map };
+      },
     };
-    collect(value);
-    const redacted = this.redactAll(strings, state);
-    let i = 0;
-    const rebuild = (v) => {
-      if (typeof v === "string") return redacted[i++];
-      if (Array.isArray(v)) return v.map(rebuild);
-      if (v && typeof v === "object" && !(v instanceof Date)) {
-        return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, skip.has(k) ? x : rebuild(x)]));
-      }
-      return v;
-    };
-    return { value: rebuild(value), redactionMap: state.map };
+  }
+
+  /** Put the original values back into every string of an object. */
+  restoreObject(value, redactionMap, options) {
+    return restoreObject(value, redactionMap, options);
   }
 
   /**
@@ -227,8 +355,11 @@ export class Piilite {
       redact: (text) => self.detect(text, state).redacted,
       detectAll: (texts) => self.detectAll(texts, state),
       redactAll: (texts) => self.redactAll(texts, state),
+      detectAsync: (text) => self.detectAsync(text, state),
+      redactObjectAsync: (value, options) => self.redactObjectAsync(value, { ...options, state }),
       redactObject: (value, options) => self.redactObject(value, { ...options, state }),
       restore: (text, options) => restore(text, state.map, options),
+      restoreObject: (value, options) => restoreObject(value, state.map, options),
       createRestoreStream: (options) => new RestoreStream(state.map, options),
       restoreStream: (source, options) => restoreAsyncIterable(state.map, source, options),
       createStream: (options) => new StreamRedactor(self, { ...options, state }),
@@ -299,6 +430,17 @@ export function restore(text, redactionMap, { fuzzy = true } = {}) {
     const key = `${(a ?? c).toUpperCase().replace(/[\s-]+/g, "_")}_${b ?? d}`;
     return canonical.get(key) ?? whole;
   });
+}
+
+/** restore() for every string inside an object or array. */
+export function restoreObject(value, redactionMap, options) {
+  const after = [];
+  const result = walk(value, (leaf) => {
+    if (leaf.done) after.push(leaf.done);
+    else if (!leaf.number) leaf.set(restore(leaf.text, redactionMap, options));
+  });
+  for (const done of after) done();
+  return result();
 }
 
 // type words may be split by spaces or dashes too: "[PHONE IN 1]", "[phone-in-1]"

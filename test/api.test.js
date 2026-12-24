@@ -84,9 +84,9 @@ test("by default, spellings of one value share a placeholder", () => {
   assert.equal(r.redactionMap["[EMAIL_1]"], "Ravi.K@Mail.test");
 });
 
-test("skipFakeNumbers: false redacts test-looking numbers", () => {
-  assert.equal(new Piilite().redact("call +91 98765 43210"), "call +91 98765 43210");
-  assert.equal(new Piilite({ skipFakeNumbers: false }).redact("call +91 98765 43210"), "call [PHONE_IN_1]");
+test("test-looking numbers are redacted unless skipFakeNumbers is set", () => {
+  assert.equal(new Piilite().redact("call +91 98765 43210"), "call [PHONE_IN_1]");
+  assert.equal(new Piilite({ skipFakeNumbers: true }).redact("call +91 98765 43210"), "call +91 98765 43210");
   assert.equal(new Piilite({ preset: "strict" }).redact("call 9999999999"), "call [PHONE_IN_1]");
 });
 

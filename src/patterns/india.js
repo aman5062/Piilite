@@ -26,6 +26,21 @@ const REFERENCE = keywords([
   "model", "part", "serial", "batch", "lot", "imei", "folio", "policy", "claim", "loan", "emi", "cust id",
 ]);
 
+const REFERENCE_ID = keywords([
+  "utr", "rrn", "upi ref", "ref", "ref no", "reference", "txn", "transaction", "txn id", "order", "order id",
+  "invoice", "inv", "receipt", "ticket", "awb", "tracking", "pnr", "booking", "sku", "item", "product",
+  "model", "part", "serial", "batch", "lot", "imei", "folio", "policy", "claim", "loan", "emi", "cust id",
+  "request id", "req id", "trace id", "session id", "job id", "process id", "correlation id", "message id",
+]);
+
+// Letters + digits codes that share the voter ID shape
+const OTHER_CODE = keywords([
+  "utr", "ref", "ref no", "reference", "txn", "transaction", "order", "order id", "invoice", "inv", "receipt", "ticket",
+  "awb", "tracking", "pnr", "booking", "sku", "item", "product", "model", "part", "serial", "batch", "lot", "policy",
+  "claim", "loan", "commit", "build", "release", "error", "error code", "asset", "coupon", "promo code",
+  "employee id", "emp id", "employee code", "emp code", "student id", "roll no", "case", "case id", "job id",
+]);
+
 // Bank names count as account context: "my SBI 50100234567890"
 const BANKS = [
   "sbi", "state bank", "hdfc", "icici", "axis", "kotak", "pnb", "punjab national", "bob", "bank of baroda",
@@ -52,16 +67,52 @@ const plateCase = (value) => {
   return code === code.toUpperCase() || !/\s/.test(value);
 };
 
+// UIDAI words in every script
+const AADHAAR_WORDS = keywords(["aadhaar", "aadhar", "adhaar", "adhar", "aadhaar card", "uid", "uidai", "आधार", "আধার", "ஆதார்", "ఆధార్", "ಆಧಾರ್", "ആധാർ", "આધાર", "ਆਧਾਰ"]);
+
+const OTP_WORD = "\\botp\\b|one[\\s-]?time[\\s-]?pass(?:word|code)|\\b(?:verification|authentication|auth|login|sign-?in|security|confirmation|access) code|ओटीपी";
+const MONEY = "(?:\\brs\\b|\\binr\\b|₹)";
+// the digits themselves: not an amount ("2500.00", "2,500") and not part of a longer number
+const NOT_MONEY = "(?<!(?:\\brs\\.?|\\binr|₹)\\s*)";
+const CODE = "(?<!\\d)(\\d{4,8})(?!\\d|[.,]\\d)";
+
 export const indiaPatterns = [
   // ---------------------------------------------------------------- secrets typed in chat
   {
     type: "OTP",
-    regex: /(?:\botp\b|one[\s-]?time[\s-]?pass(?:word|code)|verification code|auth(?:entication)? code|login code|\bओटीपी)[^0-9\n]{0,24}?(\d{4,8})(?!\d)/gid,
+    regex: new RegExp(`(?:${OTP_WORD})(?:(?!${MONEY}|[.!?]\\s+[A-Za-z])[^0-9\\n]){0,24}?${NOT_MONEY}${CODE}`, "gid"),
     group: 1,
     priority: 98,
     severity: "critical",
     confidence: 0.95,
     placeholder: "[OTP_{n}]",
+  },
+  {
+    // "OTP for transaction of INR 2500.00 at FLIPKART is 482913"
+    type: "OTP",
+    regex: new RegExp(`(?:${OTP_WORD})(?:(?![.!?]\\s)[^\\n]){1,120}?(?:\\b(?:is|hai)\\b|:)\\s*${CODE}`, "gid"),
+    group: 1,
+    priority: 98,
+    severity: "critical",
+    confidence: 0.9,
+  },
+  {
+    // "482913 is your OTP", "G-482913 is your Google verification code", "482913 aapka OTP hai"
+    type: "OTP",
+    regex: new RegExp(`(?<![\\w.,-]|\\b[A-Z]{1,3}-)(?:[A-Z]{1,3}-)?(\\d{4,8})\\s+(?:is|as|hai)?\\s*(?:(?:the|your|ur|a|my|aapka|apka|aapki|tumhara)\\s+)?(?:[A-Za-z]+\\s+){0,2}?(?:${OTP_WORD})`, "gid"),
+    group: 1,
+    priority: 98,
+    severity: "critical",
+    confidence: 0.95,
+  },
+  {
+    // "Use 482913 to login", "enter code 482913 to verify your number"
+    type: "OTP",
+    regex: /\b(?:use|enter|type)\s+(?:the\s+)?(?:code\s+|pin\s+)?(\d{4,8})\s+(?:to|for|as)\s+(?:your\s+|the\s+)?(?:log\s?-?in|sign\s?-?in|sign\s?-?up|verify|verification|authenticate|confirm|complete|reset|register|access)\b/gid,
+    group: 1,
+    priority: 98,
+    severity: "critical",
+    confidence: 0.9,
   },
   {
     type: "PIN_SECRET",
@@ -86,14 +137,28 @@ export const indiaPatterns = [
   },
   {
     type: "AADHAAR",
-    regex: /(?<![\w])[2-9]\d{3}([\s-]?)\d{4}\1\d{4}(?![\w-])/g,
+    regex: /(?<![A-Za-z0-9])[2-9]\d{3}([\s-]?)\d{4}\1\d{4}(?![A-Za-z0-9-])/g,
     validator: v.aadhaar,
-    context: keywords(["aadhaar", "aadhar", "adhaar", "adhar", "aadhaar card", "uid", "uidai", "आधार", "আধার", "ஆதார்", "ఆధార్", "ಆಧಾರ್", "ആധാർ", "આધાર", "ਆਧਾਰ"]),
+    context: AADHAAR_WORDS,
     negativeContext: REFERENCE,
     lenient: true,
     priority: 93,
     severity: "critical",
     confidence: 0.85,
+  },
+
+  {
+    // any 12 digits right after an Aadhaar label: dots as separators, test numbers, typing mistakes
+    type: "AADHAAR",
+    regex: /(?<![A-Za-z0-9])\d{4}([\s.-]?)\d{4}\1\d{4}(?![A-Za-z0-9]|[\s.-]\d)/g,
+    validator: (val, _ctx, _text, _start, _end, opts) => !v.isFake(v.digitsOf(val), opts),
+    context: AADHAAR_WORDS,
+    requireContext: true,
+    contextOnly: "before",
+    contextWindow: 30,
+    priority: 92,
+    severity: "critical",
+    confidence: 0.7,
   },
 
   // ---------------------------------------------------------------- employment / health IDs (context only)
@@ -159,6 +224,17 @@ export const indiaPatterns = [
     confidence: 0.85,
   },
   {
+    // "PAN: ABCPS 1234 K", "ABCPS-1234-K"
+    type: "PAN",
+    regex: /(?<![A-Za-z0-9])[A-Za-z]{5}[\s.-]{0,2}\d{4}[\s.-]{0,2}[A-Za-z](?![A-Za-z0-9])/g,
+    validator: (val) => v.pan(val.replace(/[^A-Za-z0-9]/g, "")),
+    context: keywords(["pan", "pan card", "pan no", "pan number", "permanent account", "पैन"]),
+    requireContext: true,
+    contextOnly: "before",
+    priority: 89,
+    severity: "critical",
+  },
+  {
     type: "TAN",
     regex: /(?<![A-Za-z0-9])[A-Za-z]{4}\d{5}[A-Za-z](?![A-Za-z0-9])/g,
     context: keywords(["tan", "tan no", "tan number", "tax deduction"]),
@@ -177,7 +253,7 @@ export const indiaPatterns = [
   // ---------------------------------------------------------------- banking
   {
     type: "UPI_ID",
-    regex: new RegExp(`(?<![\\w.\\-])[\\w.\\-]{2,256}@(?:${UPI_HANDLES})(?![\\w@]|\\.\\w)`, "gi"),
+    regex: new RegExp(`(?<![\\w.\\-])[\\w.\\-]{1,256}@(?:${UPI_HANDLES})(?![\\w@]|\\.\\w)`, "gi"),
     priority: 91,
     severity: "high",
     confidence: 0.9,
@@ -217,10 +293,10 @@ export const indiaPatterns = [
   // ---------------------------------------------------------------- phones
   {
     type: "PHONE_IN",
-    regex: /(?<![\w+])(?:(?:\+|00)\s?91[\s.-]*|91[\s.-]+|91(?=[6-9]\d{9}(?!\d))|0)?[6-9](?:[\s.-]?\d){9}(?![\w])/g,
+    regex: /(?:(?<![A-Za-z0-9+])|(?<=\.(?:com|in)))(?:(?:\+|00)\s?91[\s.-]*|91[\s.-]+|91(?=[6-9]\d{9}(?!\d))|0)?[6-9](?:[\s.-]?\d){9}(?![A-Za-z0-9])/g,
     validator: v.indianMobile,
     context: keywords(["phone", "mobile", "mob", "cell", "call", "contact", "whatsapp", "number", "no", "ph", "tel", "फ़ोन", "मोबाइल"]),
-    negativeContext: REFERENCE,
+    negativeContext: REFERENCE_ID,
     priority: 80,
     severity: "high",
     confidence: 0.85,
@@ -251,7 +327,7 @@ export const indiaPatterns = [
     type: "VOTER_ID",
     regex: /(?<![A-Za-z0-9])[A-Za-z]{3}\d{7}(?![A-Za-z0-9])/g,
     validator: (val, ctx) => val === val.toUpperCase() || /voter|epic|election/i.test(ctx),
-    negativeContext: REFERENCE,
+    negativeContext: OTHER_CODE,
     context: keywords(["voter", "voter id", "epic", "election card", "election id", "matdata", "मतदाता"]),
     priority: 85,
     severity: "high",
@@ -259,7 +335,8 @@ export const indiaPatterns = [
   },
   {
     type: "PASSPORT_IN",
-    regex: /(?<![A-Za-z0-9])[A-PR-WYa-pr-wy][1-9]\d\s?\d{4}[1-9](?![A-Za-z0-9])/g,
+    // the label is required, so every series letter and last digit is accepted
+    regex: /(?<![A-Za-z0-9])[A-Za-z][\s-]?\d{2}\s?\d{5}(?![A-Za-z0-9])/g,
     context: keywords(["passport", "passport no", "passport number", "पासपोर्ट"]),
     requireContext: true,
     priority: 87,
@@ -315,7 +392,7 @@ export const indiaPatterns = [
     regex: new RegExp(
       `(?:\\bdob\\b|\\bd\\.o\\.b\\.?|date\\s+of\\s+birth|birth\\s*date|\\bborn(?:\\s+on)?|janm(?:\\s*tithi|\\s*din)?|जन्म(?:\\s*तिथि)?)` +
         `[^0-9A-Za-z\\n]{0,12}?(?:is\\s+|hai\\s+)?` +
-        `(\\d{1,2}[\\/.\\-]\\d{1,2}[\\/.\\-](?:19|20)?\\d{2}|(?:19|20)\\d{2}-\\d{2}-\\d{2}|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:${MONTHS})[a-z]*,?\\s+(?:19|20)\\d{2}|(?:${MONTHS})[a-z]*\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+(?:19|20)\\d{2})(?!\\d)`,
+        `(\\d{1,2}[\\/.\\-]\\d{1,2}[\\/.\\-](?:19|20)?\\d{2}|(?:19|20)\\d{2}-\\d{2}-\\d{2}|\\d{1,2}(?:st|nd|rd|th)?[\\s-]+(?:${MONTHS})[a-z]*[,'’]?[\\s-]*['’]?(?:19|20)?\\d{2}|(?:${MONTHS})[a-z]*\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+(?:19|20)\\d{2})(?!\\d)`,
       "gid"
     ),
     group: 1,

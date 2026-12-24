@@ -1,3 +1,4 @@
+import { Piilite } from "../src/index.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { types, values, makeAadhaar, makeGstin, makeVid } from "./helpers.js";
@@ -67,8 +68,9 @@ test("landline numbers", () => {
   assert.deepEqual(types("call 080 41234567"), ["PHONE_IN"]);
 });
 
-test("junk numbers are not phones", () => {
-  assert.deepEqual(types("dial 9999999999"), []);
+test("test numbers are masked unless skipFakeNumbers is set", () => {
+  assert.deepEqual(types("dial 9999999999"), ["PHONE_IN"]);
+  assert.deepEqual(types("dial 9999999999", new Piilite({ skipFakeNumbers: true })), []);
   assert.deepEqual(types("order 9876543210"), []);
 });
 

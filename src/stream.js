@@ -1,4 +1,5 @@
 import { restore } from "./index.js";
+import { learn, matchKnown } from "./known.js";
 
 // Redact text that arrives in pieces (LLM token streams, sockets, log tails).
 // Text is held back until it is safe: a PII value split across two chunks is
@@ -7,6 +8,8 @@ import { restore } from "./index.js";
 // longer than the longest address the address finder emits (180)
 const DEFAULT_HOLD_BACK = 200;
 const CONTEXT_KEEP = 80;
+// A word longer than this is emitted in parts; keys and tokens are shorter
+const MAX_WORD = 16_384;
 
 export class StreamRedactor {
   constructor(shield, options = {}) {
@@ -15,6 +18,7 @@ export class StreamRedactor {
     this.state = options.state ?? shield.newState();
     this.context = ""; // already emitted original text, used only for keyword context
     this.buffer = "";
+    this.waitFor = 0;
   }
 
   get redactionMap() {
@@ -24,8 +28,11 @@ export class StreamRedactor {
   /** Add a chunk. Returns the redacted text that is safe to emit now (may be ""). */
   push(chunk) {
     this.buffer += chunk;
-    if (this.buffer.length <= this.holdBack) return "";
-    return this.#emit(false);
+    if (this.buffer.length <= Math.max(this.holdBack, this.waitFor)) return "";
+    const out = this.#emit(false);
+    // a long value is still arriving: look again after some more text, not on every token
+    this.waitFor = out ? 0 : this.buffer.length + 32;
+    return out;
   }
 
   /** Flush everything that is left. */
@@ -33,17 +40,30 @@ export class StreamRedactor {
     return this.#emit(true);
   }
 
+  // Like shield.find(), but values that may still be half a value are not remembered
+  #find(text) {
+    const found = this.shield.scan(text);
+    if (this.shield.options.propagate === false) return found;
+    const known = new Map(this.state.known);
+    learn(found, known);
+    const extra = matchKnown(text, known, found);
+    return extra.length ? [...found, ...extra].sort((a, b) => a.start - b.start) : found;
+  }
+
   #emit(final) {
     const full = this.context + this.buffer;
     const base = this.context.length;
-    const found = this.shield.find(full, this.state).filter((d) => d.end > base);
+    const found = this.#find(full).filter((d) => d.end > base);
 
     let cut = full.length;
     if (!final) {
       cut = full.length - this.holdBack;
       // cut at whitespace so a word is never split
-      const ws = full.lastIndexOf(" ", cut);
+      let ws = cut;
+      while (ws > base && !/\s/.test(full[ws])) ws--;
       if (ws > base) cut = ws;
+      // one long unbroken value (a JWT, a base64 key) may still be arriving
+      else if (full.length - base < MAX_WORD) return "";
       for (const d of found) if (d.start < cut && d.end > cut) cut = d.start;
       if (cut <= base) return "";
     }
@@ -51,6 +71,8 @@ export class StreamRedactor {
     const emitted = found
       .filter((d) => d.start >= base && d.end <= cut)
       .map((d) => ({ ...d, start: d.start - base, end: d.end - base }));
+    this.state.known ??= new Map();
+    learn(emitted, this.state.known);
     const piece = full.slice(base, cut);
     const out = this.shield.apply(piece, emitted, this.state).redacted;
 

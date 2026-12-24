@@ -1,4 +1,4 @@
-import { FIRST_NAMES, SURNAMES, AMBIGUOUS_SURNAMES, AMBIGUOUS_FIRST, NOT_NAME } from "../data/names.js";
+import { FIRST_NAMES, SURNAMES, AMBIGUOUS_SURNAMES, AMBIGUOUS_FIRST, NOT_NAME, THING_WORDS } from "../data/names.js";
 import { PLACE_LIST } from "../data/places.js";
 
 const PLACES = new Set(PLACE_LIST);
@@ -12,16 +12,20 @@ also too only just main mein hum we you he she they it this that was were will c
 mere naam name number no. s/o d/o w/o c/o son daughter wife husband father mother,
 `.trim().split(/\s+/));
 
+// "File name:", "product_name=": the name of a thing
+const NOT_PERSON =
+  "file|user|host|domain|brand|company|product|variable|column|field|display|screen|app|application|project|class|function|table|database|db|business|shop|store|team|group|channel|code|bank|model|device|server|branch|course|package|key|event|plan|font|sheet|image|list|folder|item|tool|job|task|role|rule|policy|service|cluster|container|bucket|queue|topic|index|schema|template|campaign|category|tag|label|page|site|website|city|state|country|street|place|hotel|school|college|university|hospital|organi[sz]ation|org|firm|vendor|scheme|property|parameter|param|event|method|module|repo|repository|library|environment|env|region|resource|report|document|doc|workflow|pipeline|book|movie|song|medicine|drug|test|subject|game|network|wifi|printer|asset|metric|dataset|feature|component|section|layer|node|pod|namespace|space|room|building|project's|company's|product's";
+
 // Strong triggers: whatever name-like words follow are taken
 const STRONG = new RegExp(
   [
     String.raw`\bmy\s+(?:full\s+|good\s+|first\s+|last\s+)?name\s*(?:is|'s|:|-|=)?`,
     String.raw`\b(?:mera|meri|apna|hamara)\s+(?:naam|name)(?:\s+(?:hai|h))?`,
     String.raw`\b(?:naam|name)\s+(?:hai|h)\b`,
-    String.raw`(?<!\b(?:file|user|host|domain|brand|company|product|variable|column|field|display|screen|app|project|class|function|table|database|db|business|shop|store|team|group|channel|code|bank|model|device|server|branch|course|package|key)\s)` +
+    `(?<!\\b(?:${NOT_PERSON})\\s)` +
       String.raw`\b(?:(?:full|first|last|middle|sur|given|candidate'?s?|applicant'?s?|customer'?s?|patient'?s?|student'?s?|employee'?s?|account\s+holder'?s?|holder'?s?|father'?s?|mother'?s?|husband'?s?|wife'?s?|spouse'?s?|guardian'?s?|nominee'?s?|parent'?s?|contact)\s*)?name\s*(?::|-|=|\bis\b)`,
     String.raw`\b(?:naam|nam)\s*[:\-=]`,
-    String.raw`(?:(?<![a-z])[a-z]{1,20}_|\b)(?:full_?|first_?|last_?|customer_?|cust_?|user_?|contact_?|display_?)?name"?\s*[:=]\s*"?(?=[A-Za-z])`,
+    String.raw`(?:(?<![a-z])[a-z]{1,20}_|\b)(?:full_?|first_?|last_?|customer_?|cust_?|user_?|contact_?|display_?)?(?<!NOTPERSON)name"?\s*[:=]\s*"?(?=[A-Za-z])`.replace("NOTPERSON", `\\b(?:${NOT_PERSON})[\\s_-]`),
     String.raw`\b(?:s\/o|d\/o|w\/o|c\/o|son\s+of|daughter\s+of|wife\s+of|husband\s+of|father\s+name|mother\s+name)\s*[:\-]?`,
   ].join("|"),
   "gi"
@@ -121,6 +125,8 @@ export function findNames(text) {
     const read = readWords(text, m.index + m[0].length, 5);
     while (read.length && HONOR_WORDS.has(read[0].lower)) read.shift();
     const words = takeWhile(read, (w) => w.text.length > 1 || isInitial(w), { labelled: true });
+    // "Name: Production Server", "name: report.pdf"
+    if (words.length && (words.every((w) => THING_WORDS.has(w.lower)) || /^[^.]{2,}\.[a-z]{2,5}$/.test(words[0].text))) continue;
     const s = span(words, 0.95);
     if (s) out.push(s);
   }

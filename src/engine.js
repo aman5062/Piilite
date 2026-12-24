@@ -97,7 +97,22 @@ function subtract(start, end, accepted) {
   return pieces;
 }
 
-const overlaps = (a, b) => a.start < b.end && b.start < a.end;
+// Index of the first span in a sorted, non-overlapping list that ends after `pos`
+export function firstEndingAfter(spans, pos) {
+  let lo = 0;
+  let hi = spans.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (spans[mid].end > pos) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
+}
+
+export const overlapsAny = (spans, start, end) => {
+  const next = spans[firstEndingAfter(spans, start)];
+  return next !== undefined && next.start < end;
+};
 
 export function findAll(text, patterns, opts) {
   if (opts.maxInputSize && text.length > opts.maxInputSize) {
@@ -118,21 +133,21 @@ export function findAll(text, patterns, opts) {
     (a, b) => (b.p.priority ?? 50) - (a.p.priority ?? 50) || b.end - b.start - (a.end - a.start) || a.start - b.start
   );
 
+  // kept sorted by position, so overlap checks stay fast on long texts
   const accepted = [];
+  const accept = (c) => accepted.splice(firstEndingAfter(accepted, c.start), 0, c);
   for (const c of candidates) {
-    const clash = accepted.some((a) => overlaps(a, c));
-    if (!clash) {
-      accepted.push(c);
+    if (!overlapsAny(accepted, c.start, c.end)) {
+      accept(c);
       continue;
     }
     if (!c.p.region) continue;
-    for (const [s, e] of subtract(c.start, c.end, accepted)) {
+    for (const [s, e] of subtract(c.start, c.end, accepted.filter((a) => a.start < c.end && a.end > c.start))) {
       const [ts, te] = trimSpan(norm, s, e);
-      if (/[\p{L}\p{N}]{2}/u.test(norm.slice(ts, te))) accepted.push({ ...c, start: ts, end: te });
+      if (/[\p{L}\p{N}]{2}/u.test(norm.slice(ts, te))) accept({ ...c, start: ts, end: te });
     }
   }
 
-  accepted.sort((a, b) => a.start - b.start);
   return accepted.map((a) => ({
     type: a.p.type,
     value: text.slice(a.start, a.end),

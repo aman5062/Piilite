@@ -50,6 +50,23 @@ const ABBR = /(?:^|[\s,])(?:no|nr|opp|rd|st|h|d|flat|sec|ph|dist|distt|po|ps|p\.
 
 const MAX_LEN = 180;
 
+// Everyday sentences use these labels too: "moved to AWS", "lives in peace", "delivery - pending"
+const WEAK_MOVE = /^(?:shifted|moved|relocated|shifting|moving|relocating)\s/i;
+const WEAK_LIVE = /^(?:lives?|living|stay|staying)\s/i;
+const WEAK_SHIP = /^(?:shipping|delivery|billing|ship|deliver|send|courier)\b[^:]*-\s*$|^(?:shipping|delivery|billing)\s*:/i;
+const NOT_A_PLACE = /^(?:the|an?|our|my|your|his|her|their|this|that|these|it|peace|hope|fear|harmony|poverty|denial|constant|prod|production|staging|dev|development|memory|sync|touch|line|front|between)\b/i;
+
+function plausible(label, value, words) {
+  if (/^0x[0-9a-f]+/i.test(value) || /^(?:\d{1,3}\.){3}\d{1,3}/.test(value)) return false;
+  const digits = /\d/.test(value);
+  const place = HAS_PLACE.test(value) || /(?<!\d)[1-9]\d{2}\s?\d{3}(?!\d)/.test(value);
+  const structured = ADDRESS_WORD.test(value) && (digits || /,/.test(value) || /\b[A-Z][a-z]+\s+[A-Z][a-z]+/.test(value));
+  if (WEAK_MOVE.test(label)) return place || structured;
+  if (WEAK_LIVE.test(label)) return place || structured || !NOT_A_PLACE.test(value);
+  if (WEAK_SHIP.test(label)) return place || structured || (words.length > 1 && digits && /,/.test(value));
+  return true;
+}
+
 // A company's own address ("Example Technologies Pvt Ltd, Sector 62, Noida") is not personal
 // data, but "Engineer at Acme Technologies, 45 Civil Lines, Jaipur" may be a home. So every
 // address is masked by default; `keepCompanyAddresses: true` leaves the company-looking ones.
@@ -110,7 +127,7 @@ export function findAddresses(text, opts) {
     const a = extend(text, from + lead, from + lead);
     // "I live in Patna" is enough; a bare word after "address" is not
     const words = a.value.split(/[\s,]+/).filter(Boolean);
-    if (a.value.length < 3 || words.length < 1) continue;
+    if (a.value.length < 3 || words.length < 1 || !plausible(m[0], a.value, words)) continue;
     found.push({ start: a.start, end: a.end, confidence: words.length >= 2 || /\d/.test(a.value) ? 0.9 : 0.7 });
   }
 

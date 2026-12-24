@@ -5,28 +5,30 @@
 //
 // Redacts req.body (and optionally req.query) before your handlers see it.
 // The original values stay on req.pii so you can restore an LLM answer.
-import { Piilite, restore } from "./index.js";
+import { Piilite, restore, restoreObject } from "./index.js";
 
 export function piiliteMiddleware(options = {}) {
   const { shield = new Piilite(options), fields = ["body"], skipKeys = [], block = false, onBlock } = options;
 
   return function piilite(req, res, next) {
-    const maps = {};
-    let count = 0;
+    // one set of placeholders for all fields, so [PHONE_IN_1] means one value in the whole request
+    const state = shield.newState();
     for (const field of fields) {
       const input = req[field];
       if (input == null) continue;
-      const { value, redactionMap } = shield.redactObject(input, { skipKeys });
-      Object.assign(maps, redactionMap);
-      count += Object.keys(redactionMap).length;
-      // req.query is a getter in Express 5, so replace its keys instead of the object
-      if (field === "query" && typeof input === "object") {
-        for (const k of Object.keys(input)) delete input[k];
-        Object.assign(input, value);
-      } else req[field] = value;
+      const { value } = shield.redactObject(input, { skipKeys, state });
+      // req.query is a getter in Express 5 that parses the URL again on every
+      // read, so an own property has to replace it
+      Object.defineProperty(req, field, { value, writable: true, enumerable: true, configurable: true });
     }
 
-    req.pii = { count, redactionMap: maps, restore: (text) => restore(text, maps) };
+    const count = state.total;
+    req.pii = {
+      count,
+      redactionMap: state.map,
+      restore: (text) => restore(text, state.map),
+      restoreObject: (value) => restoreObject(value, state.map),
+    };
 
     if (block && count > 0) {
       if (onBlock) return onBlock(req, res, next);

@@ -2,6 +2,7 @@
 // again, even where nothing around them would trigger a rule: "what did rahul
 // approve" after "Approved by Rahul Sharma" maps "rahul" to the same placeholder.
 import { NOT_NAME } from "./data/names.js";
+import { overlapsAny } from "./engine.js";
 
 // Parts of a name that are too common to stand for one person on their own
 const GENERIC_PARTS = new Set(
@@ -26,6 +27,8 @@ export function valueKey(type, value, matchCase) {
 /** Remember what was found, so later text can be matched against it. */
 export function learn(found, known) {
   for (const d of found) {
+    // keys and certificates do not come back in running text
+    if (d.value.length > 200) continue;
     const full = d.value.toLowerCase().replace(/\s+/g, " ").trim();
     if (full.length >= 3 && !known.has(full)) known.set(full, { type: d.type, alias: d.alias ?? d.value, severity: d.severity });
     if (d.type !== "NAME") continue;
@@ -59,7 +62,7 @@ export function matchKnown(text, known, found) {
   while ((m = re.exec(text))) {
     const start = m.index;
     const end = start + m[0].length;
-    if (found.some((d) => d.start < end && start < d.end)) continue;
+    if (overlapsAny(found, start, end)) continue;
     const k = known.get(m[0].toLowerCase().replace(/\s+/g, " "));
     if (!k) continue;
     out.push({ type: k.type, value: m[0], alias: k.alias, start, end, severity: k.severity ?? "high", confidence: k.part ? 0.75 : 0.9 });

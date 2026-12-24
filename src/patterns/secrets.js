@@ -2,6 +2,8 @@
 
 export const secretPatterns = [
   { type: "PRIVATE_KEY", regex: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----[\s\S]+?-----END (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----/g },
+  // a key that was cut off, or is still arriving in a stream, has no END line yet
+  { type: "PRIVATE_KEY", regex: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----(?:\s|\\[rn])*(?:[A-Za-z-]+: [^\n]*\n\s*)*[A-Za-z0-9+/=]{16,}(?:(?:\s|\\[rn])+[A-Za-z0-9+/=]+)*/g, priority: 99 },
   { type: "API_KEY", regex: /(?<![\w-])sk-ant-[A-Za-z0-9_-]{20,}/g },
   { type: "API_KEY", regex: /(?<![\w-])sk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{20,}(?![\w-])/g },
   { type: "API_KEY", regex: /(?<![\w])(?:AKIA|ASIA)[0-9A-Z]{16}(?![\w])/g },
@@ -21,10 +23,10 @@ export const secretPatterns = [
   { type: "URL_CREDENTIALS", regex: /\bhttps?:\/\/[^\s:@\/]+:([^\s@\/]+)@/gid, group: 1 },
   {
     type: "PASSWORD",
-    regex: /(?:\bpassword|\bpasswd|\bpwd|\bpasscode|\bpass\s?word)\s*(?:is|hai|:|=|-)\s*["']?([^\s"',;]{4,64})/gid,
+    regex: /(?:\bpassword|\bpasswd|\bpwd|\bpasscode|\bpass\s?word)["']?\s*(?:is|hai|:|=|-)\s*["']?([^\s"',;]{4,64})/gid,
     group: 1,
     validator: (val) =>
-      !/^(?:incorrect|wrong|required|invalid|expired|weak|strong|changed|reset|empty|missing|mandatory|correct|same|different|updated|sent|not|too|the|your|my|is|hai|kya|ki|ke|ka|hidden|protected)$/i.test(val),
+      !/^(?:incorrect|wrong|required|invalid|expired|weak|strong|changed|reset|empty|missing|mandatory|correct|same|different|updated|sent|not|too|the|your|my|is|hai|kya|ki|ke|ka|hidden|protected|string|text|null|undefined|true|false|none|optional|\*+|x+)$/i.test(val),
   },
   {
     type: "API_KEY",

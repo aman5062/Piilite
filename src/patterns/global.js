@@ -10,11 +10,15 @@ const OBF_AT = String.raw`(?:\s*[\(\[\{<]\s*at\s*[\)\]\}>]\s*|\s+at\s+|\s*@\s*)`
 const OBF_DOT = String.raw`(?:\s*[\(\[\{<]\s*dot\s*[\)\]\}>]\s*|\s+dot\s+|\.)`;
 const PART = "[a-z0-9_+-]{1,64}";
 
+// Organisations whose repository links are everywhere in technical text and name no person
+const PROJECT_ORG = /(?:github|gitlab|bitbucket)\.(?:com|org)\/(?:facebook|microsoft|google|googleapis|nodejs|npm|vercel|vuejs|angular|sveltejs|reactjs|kubernetes|docker|apache|openai|anthropics|huggingface|python|golang|rust-lang|tensorflow|pytorch|aws|awslabs|azure|elastic|grafana|prometheus|hashicorp|redis|mongodb|postgres|mysql|django|pallets|laravel|rails|spring-projects|expressjs|nestjs|webpack|vitejs|babel|eslint|prettier|jestjs|actions|github|gitlab-org|cloudflare|supabase|prisma|langchain-ai|razorpay|zerodha|features|topics|orgs|marketplace|collections|trending|sponsors|enterprise)\/?$/i;
+
 export const globalPatterns = [
   {
     type: "EMAIL",
-    regex: /(?<![\w.+-])[a-z0-9](?:[a-z0-9._%+-]{0,63})@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]{2,24}(?![\w-])/gi,
-    validator: (val) => !/\.\./.test(val) && !/@(?:example|test|sample)\.(?:com|org)$/i.test(val),
+    regex: /(?<![\w.+-])[a-z0-9](?:[a-z0-9._%+-]{0,63})@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]{2,24}(?![a-z_]|-[a-z0-9])/gi,
+    validator: (val, _ctx, _text, _start, _end, opts) =>
+      !/\.\./.test(val) && !(opts?.skipFakeNumbers === true && /@(?:example|test|sample)\.(?:com|org)$/i.test(val)),
     priority: 90,
     severity: "high",
     confidence: 0.95,
@@ -78,6 +82,16 @@ export const globalPatterns = [
     severity: "critical",
   },
   {
+    type: "SSN",
+    regex: /(?<![\w-])(?!000|666|9\d\d)\d{3}[ -]?(?!00)\d{2}[ -]?(?!0000)\d{4}(?![\w-])/g,
+    context: keywords(["ssn", "social security", "social security number"]),
+    requireContext: true,
+    contextOnly: "before",
+    contextWindow: 30,
+    priority: 83,
+    severity: "critical",
+  },
+  {
     // international numbers other than +91 (those are handled by PHONE_IN)
     type: "PHONE",
     regex: /(?<![\w+])(?:\+|00)(?!91)[1-9]\d{0,2}[\s.-]?\(?\d{1,4}\)?(?:[\s.-]?\d{2,5}){2,4}(?![\w])/g,
@@ -98,7 +112,7 @@ export const globalPatterns = [
   {
     type: "IP_ADDRESS",
     regex: /(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])/g,
-    validator: (val, ctx) => v.ipv4(val) && !/\b(?:version|ver|v)\s*$/i.test(ctx.split("\u0000")[0]),
+    validator: (val, ctx) => v.ipv4(val) && !/^(?:127\.|0\.0\.0\.0$)/.test(val) && !/\b(?:version|ver|v)\s*$/i.test(ctx.split("\u0000")[0]),
     priority: 60,
     severity: "medium",
   },
@@ -117,8 +131,8 @@ export const globalPatterns = [
   },
   {
     type: "SOCIAL_PROFILE",
-    regex: /(?:https?:\/\/)?(?:www\.|[a-z]{2}\.)?(?:linkedin\.com\/in|github\.com|gitlab\.com|bitbucket\.org|twitter\.com|x\.com|instagram\.com|facebook\.com|fb\.com|t\.me|wa\.me|leetcode\.com(?:\/u)?|codechef\.com\/users|codeforces\.com\/profile|hackerrank\.com(?:\/profile)?|geeksforgeeks\.org\/user|auth\.geeksforgeeks\.org\/user|kaggle\.com|medium\.com|dev\.to|behance\.net|dribbble\.com|stackoverflow\.com\/users\/\d+|youtube\.com\/(?:@|c\/|channel\/)?|threads\.net\/@?|hashnode\.com\/@)\/?@?[A-Za-z0-9_.\-%]{2,100}\/?/gi,
-    validator: (val) => !/\/(?:login|signup|share|sharer|home|explore|search|about|help|settings|intent|hashtag|problems|contest|discuss|jobs|pricing|features)\b/i.test(val),
+    regex: /(?:https?:\/\/)?(?:www\.|[a-z]{2}\.)?(?:linkedin\.com\/in|github\.com|gitlab\.com|bitbucket\.org|twitter\.com|x\.com|instagram\.com|facebook\.com|fb\.com|t\.me|wa\.me|leetcode\.com(?:\/u)?|codechef\.com\/users|codeforces\.com\/profile|hackerrank\.com(?:\/profile)?|geeksforgeeks\.org\/user|auth\.geeksforgeeks\.org\/user|kaggle\.com|medium\.com|dev\.to|behance\.net|dribbble\.com|stackoverflow\.com\/users\/\d+|youtube\.com\/(?:@|c\/|channel\/)?|threads\.net\/@?|hashnode\.com\/@)\/?@?[A-Za-z0-9_.\-%]{2,100}(?:\/(?![A-Za-z0-9]))?/gi,
+    validator: (val) => !PROJECT_ORG.test(val) && !/\/(?:login|signup|share|sharer|home|explore|search|about|help|settings|intent|hashtag|problems|contest|discuss|jobs|pricing|features)\b/i.test(val),
     priority: 86,
     severity: "medium",
   },
