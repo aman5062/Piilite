@@ -16,6 +16,7 @@ export interface RequestPii {
   count: number;
   redactionMap: Record<string, string>;
   restore(text: string): string;
+  restoreObject<T>(value: T): T;
 }
 
 export declare function piiliteMiddleware(options?: PiiliteMiddlewareOptions): (req: any, res: any, next: (err?: unknown) => void) => void;

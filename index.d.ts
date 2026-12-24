@@ -71,7 +71,10 @@ export interface DetectionResult {
   stats: { piiCount: number; processingTime: number; byType: Record<string, number> };
 }
 
-export type RedactionMode = "placeholder" | "mask" | "mask-all" | "remove" | ((match: PiiMatch) => string);
+/** An async finder (AI model, internal service) used by the *Async methods */
+export type Recognizer = (text: string) => Promise<Array<{ type: string; start: number; end: number; confidence?: number; severity?: Severity }>>;
+
+export type RedactionMode = "placeholder" | "mask" | "mask-all" | "remove" | "hash" | ((match: PiiMatch) => string);
 
 export interface PiiliteOptions {
   /** Ready-made type set; your other options override it */
@@ -82,6 +85,12 @@ export interface PiiliteOptions {
   onDetect?: (result: DetectionResult) => void;
   /** How to replace PII (default "placeholder" → "[PHONE_IN_1]") */
   mode?: RedactionMode;
+  /** Secret for `mode: "hash"`, at least 16 characters */
+  hashKey?: string;
+  /** Async finders, used by detectAsync(), redactAsync(), redactObjectAsync() and the model integrations */
+  recognizers?: Recognizer[];
+  /** Use field names ("phone", "password") as clues in redactObject() (default true) */
+  fieldNames?: boolean;
   /** Also run opt-in types, e.g. ["LOCATION"] */
   include?: PiiType[];
   /** Only detect these types */
@@ -98,7 +107,7 @@ export interface PiiliteOptions {
   propagate?: boolean;
   /** Leave addresses that follow a company name ("Acme Pvt Ltd, Sector 62, Noida") unmasked (default false) */
   keepCompanyAddresses?: boolean;
-  /** Skip test-looking numbers such as 9876543210 or 9999999999 (default true) */
+  /** Leave test values such as 9876543210, 9999999999 and @example.com unmasked (default false) */
   skipFakeNumbers?: boolean;
   /** Drop matches below this confidence (default 0.5) */
   minConfidence?: number;
@@ -115,6 +124,10 @@ export interface RedactionState {
   seen: Map<string, string>;
   map: Record<string, string>;
   known: Map<string, { type: string; alias: string; severity?: Severity; part?: boolean }>;
+  reserved: Set<string>;
+  ambiguous: Set<string>;
+  /** Number of values redacted with this state */
+  total: number;
 }
 
 export interface StreamOptions {
@@ -148,6 +161,13 @@ export declare class RestoreStream {
   end(): string;
 }
 
+export interface RedactObjectOptions {
+  /** Fields left as they are */
+  skipKeys?: string[];
+  /** Also mask PII used as a key */
+  redactKeys?: boolean;
+}
+
 /** One set of placeholders shared across many calls (question, passages, history, answer). */
 export interface PiiliteSession {
   readonly state: RedactionState;
@@ -156,7 +176,10 @@ export interface PiiliteSession {
   redact(text: string): string;
   detectAll(texts: string[]): DetectionResult[];
   redactAll(texts: string[]): string[];
-  redactObject<T>(value: T, options?: { skipKeys?: string[] }): { value: T; redactionMap: Record<string, string> };
+  redactObject<T>(value: T, options?: RedactObjectOptions): { value: T; redactionMap: Record<string, string> };
+  detectAsync(text: string): Promise<DetectionResult>;
+  redactObjectAsync<T>(value: T, options?: RedactObjectOptions): Promise<{ value: T; redactionMap: Record<string, string> }>;
+  restoreObject<T>(value: T, options?: RestoreOptions): T;
   restore(text: string, options?: RestoreOptions): string;
   createRestoreStream(options?: RestoreOptions): RestoreStream;
   restoreStream(source: AsyncIterable<string>, options?: RestoreOptions): AsyncGenerator<string>;
@@ -177,7 +200,14 @@ export declare class Piilite {
   /** Rule matches plus values already known to the state */
   find(text: string, state?: RedactionState): PiiMatch[];
   session(): PiiliteSession;
-  redactObject<T>(value: T, options?: { skipKeys?: string[]; state?: RedactionState }): { value: T; redactionMap: Record<string, string> };
+  redactObject<T>(value: T, options?: RedactObjectOptions & { state?: RedactionState }): { value: T; redactionMap: Record<string, string> };
+  /** The *Async methods also run the `recognizers` */
+  scanAsync(text: string): Promise<PiiMatch[]>;
+  detectAsync(text: string, state?: RedactionState): Promise<DetectionResult>;
+  redactAsync(text: string): Promise<string>;
+  detectAllAsync(texts: string[], state?: RedactionState): Promise<DetectionResult[]>;
+  redactObjectAsync<T>(value: T, options?: RedactObjectOptions & { state?: RedactionState }): Promise<{ value: T; redactionMap: Record<string, string> }>;
+  restoreObject<T>(value: T, redactionMap: Record<string, string>, options?: RestoreOptions): T;
   createRestoreStream(redactionMap: Record<string, string>, options?: RestoreOptions): RestoreStream;
   restoreStream(source: AsyncIterable<string>, redactionMap: Record<string, string>, options?: RestoreOptions): AsyncGenerator<string>;
   restore(text: string, redactionMap: Record<string, string>, options?: RestoreOptions): string;
@@ -200,6 +230,8 @@ export declare function scan(text: string): PiiMatch[];
 export declare function detect(text: string): DetectionResult;
 export declare function hasPII(text: string): boolean;
 export declare function restore(text: string, redactionMap: Record<string, string>, options?: RestoreOptions): string;
+
+export declare function restoreObject<T>(value: T, redactionMap: Record<string, string>, options?: RestoreOptions): T;
 
 export declare function verhoeff(num: string): boolean;
 export declare function verhoeffDigit(num: string): number;
