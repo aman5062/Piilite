@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.4.0
+
+**Fixed: values that were missed or mixed up**
+
+- OTPs before the word ("482913 is your OTP"), after a long sentence and next to an amount ("OTP for transaction of
+  INR 2500.00 at FLIPKART is 482913").
+- `redactObject()` and the Express middleware now mask long numbers (`{ phone: 9123456780 }`) and use field names
+  (`password`, `firstName`, `otp` ...). `fieldNames: false` turns the field names off.
+- Express: all fields of a request share placeholders. Before, `body` and `query` could both use `[PHONE_IN_1]` and
+  restore the wrong value. `block: true` also works in `mask` and `remove` mode, and `query` works on Express 5.
+- Streaming: private keys and long tokens no longer leak while they arrive; a cut-off private key is masked.
+- `restore()` no longer fills in placeholders that were already in the input text, or, in `mask` mode, values that
+  look the same once masked.
+- `mask` mode hides passwords, keys, OTPs, CVVs and birth dates completely.
+- PAN with spaces or dashes, Aadhaar with dots, "12 May 98", passports of every series, SSN without dashes, the surname
+  Khan and others.
+- `redactObject()` keeps `Map`, `Set`, `Error` and circular references, and follows `toJSON()`.
+
+**Fixed: false alarms** on "Hello World", "Hi Everyone", "File name: ...", "moved to AWS", "lives in peace", links to
+well-known open-source projects, `127.0.0.1` and more.
+
+**New**
+
+- Model integrations: `piilite/openai`, `piilite/anthropic`, `piilite/ai` (Vercel AI SDK), `piilite/langchain`. Requests
+  are masked, replies restored, streams and tool calls included.
+- Loggers: `piilite/pino` and `piilite/winston`.
+- Command line: `npx piilite scan ./logs`, `npx piilite redact file.txt`.
+- MCP server: `npx piilite mcp`.
+- `mode: "hash"` with a secret `hashKey`: the same value always gives the same token.
+- `recognizers` option and `piilite/ner` to add an AI name model; `detectAsync()`, `redactAsync()`, `redactObjectAsync()`.
+- `restoreObject()`, `redactKeys`.
+
+**Changed (check when upgrading)**
+
+- Unknown `types`, `exclude`, `include` and `mode` values throw. Before, `types: ["AADHAR"]` silently detected nothing.
+- Test numbers (`9876543210`, `1234 5678 9012` after "aadhaar") and `@example.com` are masked by default.
+  `skipFakeNumbers: true` brings the old behaviour back.
+- About 2 to 4 times faster on texts above 250 KB.
+
 ## 0.3.0
 
 - **Sessions for RAG:** `shield.session()` shares one set of placeholders across the question, passages, history and

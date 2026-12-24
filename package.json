@@ -1,7 +1,7 @@
 {
   "name": "piilite",
-  "version": "0.3.0",
-  "description": "Lightweight, zero-dependency, India-first PII detection and masking for JavaScript. Aadhaar, PAN, GSTIN, UPI, +91 phones, Indian names and addresses, OTPs and secrets, with an optional OpenRedaction bridge for 110 global ID types.",
+  "version": "0.4.0",
+  "description": "PII detection, redaction and masking for JavaScript and LLM apps. Finds Aadhaar, PAN, GSTIN, UPI, Indian phone numbers, names, addresses, OTPs and API keys. Zero dependencies. Works with OpenAI, Anthropic, Vercel AI SDK, LangChain, pino, winston, Express, a CLI and MCP.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./src/index.js",
@@ -27,11 +27,47 @@
       "import": "./src/react.js",
       "require": "./dist/react.cjs"
     },
+    "./ai": {
+      "types": "./types/ai.d.ts",
+      "import": "./src/ai.js",
+      "require": "./dist/ai.cjs"
+    },
+    "./openai": {
+      "types": "./types/openai.d.ts",
+      "import": "./src/openai.js",
+      "require": "./dist/openai.cjs"
+    },
+    "./anthropic": {
+      "types": "./types/anthropic.d.ts",
+      "import": "./src/anthropic.js",
+      "require": "./dist/anthropic.cjs"
+    },
+    "./langchain": {
+      "types": "./types/langchain.d.ts",
+      "import": "./src/langchain.js",
+      "require": "./dist/langchain.cjs"
+    },
+    "./pino": {
+      "types": "./types/pino.d.ts",
+      "import": "./src/pino.js",
+      "require": "./dist/pino.cjs"
+    },
+    "./winston": {
+      "types": "./types/winston.d.ts",
+      "import": "./src/winston.js",
+      "require": "./dist/winston.cjs"
+    },
+    "./ner": {
+      "types": "./types/ner.d.ts",
+      "import": "./src/ner.js",
+      "require": "./dist/ner.cjs"
+    },
     "./package.json": "./package.json"
   },
   "files": [
     "src",
     "dist",
+    "bin",
     "index.d.ts",
     "types",
     "README.md",
@@ -45,27 +81,57 @@
     "eval": "node eval/run.js",
     "eval:all": "node eval/generate.js && node eval/run.js dataset.json && node eval/run.js holdout.json && node eval/run.js holdout2.json && node eval/openredaction-noise.js",
     "prepublishOnly": "npm run build && npm test",
-    "site": "node site/build.mjs"
+    "site": "node site/build.mjs",
+    "test:sdk": "node --test test/sdk/sdk.test.js",
+    "test:types": "tsc -p test/types"
   },
   "keywords": [
     "aadhaar",
+    "aadhaar-masking",
+    "aadhaar-validation",
+    "ai-sdk",
     "anonymization",
+    "anonymize",
+    "anthropic",
+    "cli",
     "data-masking",
+    "data-privacy",
     "dpdp",
+    "express-middleware",
+    "gdpr",
     "gstin",
+    "guardrails",
     "india",
+    "indian-pii",
     "kyc",
+    "langchain",
     "llm",
+    "log-redaction",
+    "mask-pii",
     "masking",
+    "mcp",
+    "mcp-server",
+    "openai",
     "openredaction",
     "pan",
+    "pan-validation",
     "pii",
+    "pii-detection",
+    "pii-masking",
+    "pii-redaction",
+    "pino",
     "presidio",
     "privacy",
+    "rag",
     "redact",
+    "redact-pii",
     "redaction",
+    "secrets",
+    "sensitive-data",
     "streaming",
-    "upi"
+    "upi",
+    "vercel-ai",
+    "winston"
   ],
   "author": "Aman kumar keshri <amank232004@gmail.com>",
   "license": "MIT",
@@ -94,10 +160,21 @@
     }
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@langchain/core": "^1.5.7",
     "@openredaction/core": "^1.1.5",
+    "ai": "^7.1.20",
     "esbuild": "^0.24.2",
     "express": "^4.21.2",
+    "openai": "^7.82.1",
+    "pino": "^10.4.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "typescript": "^7.1.2",
+    "winston": "^3.19.0",
+    "zod": "^4.6.7"
+  },
+  "bin": {
+    "piilite": "bin/piilite.js"
   }
 }

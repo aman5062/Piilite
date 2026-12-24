@@ -35,6 +35,7 @@ __export(index_exports, {
   presets: () => presets,
   redact: () => redact,
   restore: () => restore,
+  restoreObject: () => restoreObject,
   scan: () => scan,
   verhoeff: () => verhoeff,
   verhoeffDigit: () => verhoeffDigit
@@ -141,7 +142,20 @@ function subtract(start, end, accepted) {
   }
   return pieces;
 }
-var overlaps = (a, b) => a.start < b.end && b.start < a.end;
+function firstEndingAfter(spans, pos) {
+  let lo = 0;
+  let hi = spans.length;
+  while (lo < hi) {
+    const mid = lo + hi >> 1;
+    if (spans[mid].end > pos) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
+}
+var overlapsAny = (spans, start, end) => {
+  const next = spans[firstEndingAfter(spans, start)];
+  return next !== void 0 && next.start < end;
+};
 function findAll(text, patterns, opts) {
   if (opts.maxInputSize && text.length > opts.maxInputSize) {
     throw new RangeError(
@@ -160,19 +174,18 @@ function findAll(text, patterns, opts) {
     (a, b) => (b.p.priority ?? 50) - (a.p.priority ?? 50) || b.end - b.start - (a.end - a.start) || a.start - b.start
   );
   const accepted = [];
+  const accept = (c) => accepted.splice(firstEndingAfter(accepted, c.start), 0, c);
   for (const c of candidates) {
-    const clash = accepted.some((a) => overlaps(a, c));
-    if (!clash) {
-      accepted.push(c);
+    if (!overlapsAny(accepted, c.start, c.end)) {
+      accept(c);
       continue;
     }
     if (!c.p.region) continue;
-    for (const [s, e] of subtract(c.start, c.end, accepted)) {
+    for (const [s, e] of subtract(c.start, c.end, accepted.filter((a) => a.start < c.end && a.end > c.start))) {
       const [ts, te] = trimSpan(norm, s, e);
-      if (/[\p{L}\p{N}]{2}/u.test(norm.slice(ts, te))) accepted.push({ ...c, start: ts, end: te });
+      if (/[\p{L}\p{N}]{2}/u.test(norm.slice(ts, te))) accept({ ...c, start: ts, end: te });
     }
   }
-  accepted.sort((a, b) => a.start - b.start);
   return accepted.map((a) => ({
     type: a.p.type,
     value: text.slice(a.start, a.end),
@@ -246,7 +259,7 @@ function isJunkNumber(d) {
   if (/^(\d)\1+$/.test(d)) return true;
   return "01234567890".includes(d) || "09876543210".includes(d);
 }
-var isFake = (d, opts) => opts?.skipFakeNumbers !== false && isJunkNumber(d);
+var isFake = (d, opts) => opts?.skipFakeNumbers === true && isJunkNumber(d);
 var CARD_PREFIX = /^(?:4|5[0-8]|2[2-7]|3[47]|3[0689]|35|6|81|82)/;
 function creditCard(value, _ctx, _text, _start, _end, opts) {
   const d = digitsOf(value);
@@ -679,6 +692,96 @@ var REFERENCE = keywords([
   "emi",
   "cust id"
 ]);
+var REFERENCE_ID = keywords([
+  "utr",
+  "rrn",
+  "upi ref",
+  "ref",
+  "ref no",
+  "reference",
+  "txn",
+  "transaction",
+  "txn id",
+  "order",
+  "order id",
+  "invoice",
+  "inv",
+  "receipt",
+  "ticket",
+  "awb",
+  "tracking",
+  "pnr",
+  "booking",
+  "sku",
+  "item",
+  "product",
+  "model",
+  "part",
+  "serial",
+  "batch",
+  "lot",
+  "imei",
+  "folio",
+  "policy",
+  "claim",
+  "loan",
+  "emi",
+  "cust id",
+  "request id",
+  "req id",
+  "trace id",
+  "session id",
+  "job id",
+  "process id",
+  "correlation id",
+  "message id"
+]);
+var OTHER_CODE = keywords([
+  "utr",
+  "ref",
+  "ref no",
+  "reference",
+  "txn",
+  "transaction",
+  "order",
+  "order id",
+  "invoice",
+  "inv",
+  "receipt",
+  "ticket",
+  "awb",
+  "tracking",
+  "pnr",
+  "booking",
+  "sku",
+  "item",
+  "product",
+  "model",
+  "part",
+  "serial",
+  "batch",
+  "lot",
+  "policy",
+  "claim",
+  "loan",
+  "commit",
+  "build",
+  "release",
+  "error",
+  "error code",
+  "asset",
+  "coupon",
+  "promo code",
+  "employee id",
+  "emp id",
+  "employee code",
+  "emp code",
+  "student id",
+  "roll no",
+  "case",
+  "case id",
+  "job id"
+]);
 var BANKS = [
   "sbi",
   "state bank",
@@ -731,16 +834,48 @@ var plateCase = (value) => {
   const code = value.slice(0, 2);
   return code === code.toUpperCase() || !/\s/.test(value);
 };
+var AADHAAR_WORDS = keywords(["aadhaar", "aadhar", "adhaar", "adhar", "aadhaar card", "uid", "uidai", "\u0906\u0927\u093E\u0930", "\u0986\u09A7\u09BE\u09B0", "\u0B86\u0BA4\u0BBE\u0BB0\u0BCD", "\u0C06\u0C27\u0C3E\u0C30\u0C4D", "\u0C86\u0CA7\u0CBE\u0CB0\u0CCD", "\u0D06\u0D27\u0D3E\u0D7C", "\u0A86\u0AA7\u0ABE\u0AB0", "\u0A06\u0A27\u0A3E\u0A30"]);
+var OTP_WORD = "\\botp\\b|one[\\s-]?time[\\s-]?pass(?:word|code)|\\b(?:verification|authentication|auth|login|sign-?in|security|confirmation|access) code|\u0913\u091F\u0940\u092A\u0940";
+var MONEY = "(?:\\brs\\b|\\binr\\b|\u20B9)";
+var NOT_MONEY = "(?<!(?:\\brs\\.?|\\binr|\u20B9)\\s*)";
+var CODE = "(?<!\\d)(\\d{4,8})(?!\\d|[.,]\\d)";
 var indiaPatterns = [
   // ---------------------------------------------------------------- secrets typed in chat
   {
     type: "OTP",
-    regex: /(?:\botp\b|one[\s-]?time[\s-]?pass(?:word|code)|verification code|auth(?:entication)? code|login code|\bओटीपी)[^0-9\n]{0,24}?(\d{4,8})(?!\d)/gid,
+    regex: new RegExp(`(?:${OTP_WORD})(?:(?!${MONEY}|[.!?]\\s+[A-Za-z])[^0-9\\n]){0,24}?${NOT_MONEY}${CODE}`, "gid"),
     group: 1,
     priority: 98,
     severity: "critical",
     confidence: 0.95,
     placeholder: "[OTP_{n}]"
+  },
+  {
+    // "OTP for transaction of INR 2500.00 at FLIPKART is 482913"
+    type: "OTP",
+    regex: new RegExp(`(?:${OTP_WORD})(?:(?![.!?]\\s)[^\\n]){1,120}?(?:\\b(?:is|hai)\\b|:)\\s*${CODE}`, "gid"),
+    group: 1,
+    priority: 98,
+    severity: "critical",
+    confidence: 0.9
+  },
+  {
+    // "482913 is your OTP", "G-482913 is your Google verification code", "482913 aapka OTP hai"
+    type: "OTP",
+    regex: new RegExp(`(?<![\\w.,-]|\\b[A-Z]{1,3}-)(?:[A-Z]{1,3}-)?(\\d{4,8})\\s+(?:is|as|hai)?\\s*(?:(?:the|your|ur|a|my|aapka|apka|aapki|tumhara)\\s+)?(?:[A-Za-z]+\\s+){0,2}?(?:${OTP_WORD})`, "gid"),
+    group: 1,
+    priority: 98,
+    severity: "critical",
+    confidence: 0.95
+  },
+  {
+    // "Use 482913 to login", "enter code 482913 to verify your number"
+    type: "OTP",
+    regex: /\b(?:use|enter|type)\s+(?:the\s+)?(?:code\s+|pin\s+)?(\d{4,8})\s+(?:to|for|as)\s+(?:your\s+|the\s+)?(?:log\s?-?in|sign\s?-?in|sign\s?-?up|verify|verification|authenticate|confirm|complete|reset|register|access)\b/gid,
+    group: 1,
+    priority: 98,
+    severity: "critical",
+    confidence: 0.9
   },
   {
     type: "PIN_SECRET",
@@ -764,14 +899,27 @@ var indiaPatterns = [
   },
   {
     type: "AADHAAR",
-    regex: /(?<![\w])[2-9]\d{3}([\s-]?)\d{4}\1\d{4}(?![\w-])/g,
+    regex: /(?<![A-Za-z0-9])[2-9]\d{3}([\s-]?)\d{4}\1\d{4}(?![A-Za-z0-9-])/g,
     validator: aadhaar,
-    context: keywords(["aadhaar", "aadhar", "adhaar", "adhar", "aadhaar card", "uid", "uidai", "\u0906\u0927\u093E\u0930", "\u0986\u09A7\u09BE\u09B0", "\u0B86\u0BA4\u0BBE\u0BB0\u0BCD", "\u0C06\u0C27\u0C3E\u0C30\u0C4D", "\u0C86\u0CA7\u0CBE\u0CB0\u0CCD", "\u0D06\u0D27\u0D3E\u0D7C", "\u0A86\u0AA7\u0ABE\u0AB0", "\u0A06\u0A27\u0A3E\u0A30"]),
+    context: AADHAAR_WORDS,
     negativeContext: REFERENCE,
     lenient: true,
     priority: 93,
     severity: "critical",
     confidence: 0.85
+  },
+  {
+    // any 12 digits right after an Aadhaar label: dots as separators, test numbers, typing mistakes
+    type: "AADHAAR",
+    regex: /(?<![A-Za-z0-9])\d{4}([\s.-]?)\d{4}\1\d{4}(?![A-Za-z0-9]|[\s.-]\d)/g,
+    validator: (val, _ctx, _text, _start, _end, opts) => !isFake(digitsOf(val), opts),
+    context: AADHAAR_WORDS,
+    requireContext: true,
+    contextOnly: "before",
+    contextWindow: 30,
+    priority: 92,
+    severity: "critical",
+    confidence: 0.7
   },
   // ---------------------------------------------------------------- employment / health IDs (context only)
   {
@@ -835,6 +983,17 @@ var indiaPatterns = [
     confidence: 0.85
   },
   {
+    // "PAN: ABCPS 1234 K", "ABCPS-1234-K"
+    type: "PAN",
+    regex: /(?<![A-Za-z0-9])[A-Za-z]{5}[\s.-]{0,2}\d{4}[\s.-]{0,2}[A-Za-z](?![A-Za-z0-9])/g,
+    validator: (val) => pan(val.replace(/[^A-Za-z0-9]/g, "")),
+    context: keywords(["pan", "pan card", "pan no", "pan number", "permanent account", "\u092A\u0948\u0928"]),
+    requireContext: true,
+    contextOnly: "before",
+    priority: 89,
+    severity: "critical"
+  },
+  {
     type: "TAN",
     regex: /(?<![A-Za-z0-9])[A-Za-z]{4}\d{5}[A-Za-z](?![A-Za-z0-9])/g,
     context: keywords(["tan", "tan no", "tan number", "tax deduction"]),
@@ -852,7 +1011,7 @@ var indiaPatterns = [
   // ---------------------------------------------------------------- banking
   {
     type: "UPI_ID",
-    regex: new RegExp(`(?<![\\w.\\-])[\\w.\\-]{2,256}@(?:${UPI_HANDLES})(?![\\w@]|\\.\\w)`, "gi"),
+    regex: new RegExp(`(?<![\\w.\\-])[\\w.\\-]{1,256}@(?:${UPI_HANDLES})(?![\\w@]|\\.\\w)`, "gi"),
     priority: 91,
     severity: "high",
     confidence: 0.9
@@ -907,10 +1066,10 @@ var indiaPatterns = [
   // ---------------------------------------------------------------- phones
   {
     type: "PHONE_IN",
-    regex: /(?<![\w+])(?:(?:\+|00)\s?91[\s.-]*|91[\s.-]+|91(?=[6-9]\d{9}(?!\d))|0)?[6-9](?:[\s.-]?\d){9}(?![\w])/g,
+    regex: /(?:(?<![A-Za-z0-9+])|(?<=\.(?:com|in)))(?:(?:\+|00)\s?91[\s.-]*|91[\s.-]+|91(?=[6-9]\d{9}(?!\d))|0)?[6-9](?:[\s.-]?\d){9}(?![A-Za-z0-9])/g,
     validator: indianMobile,
     context: keywords(["phone", "mobile", "mob", "cell", "call", "contact", "whatsapp", "number", "no", "ph", "tel", "\u092B\u093C\u094B\u0928", "\u092E\u094B\u092C\u093E\u0907\u0932"]),
-    negativeContext: REFERENCE,
+    negativeContext: REFERENCE_ID,
     priority: 80,
     severity: "high",
     confidence: 0.85
@@ -940,7 +1099,7 @@ var indiaPatterns = [
     type: "VOTER_ID",
     regex: /(?<![A-Za-z0-9])[A-Za-z]{3}\d{7}(?![A-Za-z0-9])/g,
     validator: (val, ctx) => val === val.toUpperCase() || /voter|epic|election/i.test(ctx),
-    negativeContext: REFERENCE,
+    negativeContext: OTHER_CODE,
     context: keywords(["voter", "voter id", "epic", "election card", "election id", "matdata", "\u092E\u0924\u0926\u093E\u0924\u093E"]),
     priority: 85,
     severity: "high",
@@ -948,7 +1107,8 @@ var indiaPatterns = [
   },
   {
     type: "PASSPORT_IN",
-    regex: /(?<![A-Za-z0-9])[A-PR-WYa-pr-wy][1-9]\d\s?\d{4}[1-9](?![A-Za-z0-9])/g,
+    // the label is required, so every series letter and last digit is accepted
+    regex: /(?<![A-Za-z0-9])[A-Za-z][\s-]?\d{2}\s?\d{5}(?![A-Za-z0-9])/g,
     context: keywords(["passport", "passport no", "passport number", "\u092A\u093E\u0938\u092A\u094B\u0930\u094D\u091F"]),
     requireContext: true,
     priority: 87,
@@ -1001,7 +1161,7 @@ var indiaPatterns = [
   {
     type: "DATE_OF_BIRTH",
     regex: new RegExp(
-      `(?:\\bdob\\b|\\bd\\.o\\.b\\.?|date\\s+of\\s+birth|birth\\s*date|\\bborn(?:\\s+on)?|janm(?:\\s*tithi|\\s*din)?|\u091C\u0928\u094D\u092E(?:\\s*\u0924\u093F\u0925\u093F)?)[^0-9A-Za-z\\n]{0,12}?(?:is\\s+|hai\\s+)?(\\d{1,2}[\\/.\\-]\\d{1,2}[\\/.\\-](?:19|20)?\\d{2}|(?:19|20)\\d{2}-\\d{2}-\\d{2}|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:${MONTHS})[a-z]*,?\\s+(?:19|20)\\d{2}|(?:${MONTHS})[a-z]*\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+(?:19|20)\\d{2})(?!\\d)`,
+      `(?:\\bdob\\b|\\bd\\.o\\.b\\.?|date\\s+of\\s+birth|birth\\s*date|\\bborn(?:\\s+on)?|janm(?:\\s*tithi|\\s*din)?|\u091C\u0928\u094D\u092E(?:\\s*\u0924\u093F\u0925\u093F)?)[^0-9A-Za-z\\n]{0,12}?(?:is\\s+|hai\\s+)?(\\d{1,2}[\\/.\\-]\\d{1,2}[\\/.\\-](?:19|20)?\\d{2}|(?:19|20)\\d{2}-\\d{2}-\\d{2}|\\d{1,2}(?:st|nd|rd|th)?[\\s-]+(?:${MONTHS})[a-z]*[,'\u2019]?[\\s-]*['\u2019]?(?:19|20)?\\d{2}|(?:${MONTHS})[a-z]*\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+(?:19|20)\\d{2})(?!\\d)`,
       "gid"
     ),
     group: 1,
@@ -1061,11 +1221,12 @@ var indiaPatterns = [
 var OBF_AT = String.raw`(?:\s*[\(\[\{<]\s*at\s*[\)\]\}>]\s*|\s+at\s+|\s*@\s*)`;
 var OBF_DOT = String.raw`(?:\s*[\(\[\{<]\s*dot\s*[\)\]\}>]\s*|\s+dot\s+|\.)`;
 var PART = "[a-z0-9_+-]{1,64}";
+var PROJECT_ORG = /(?:github|gitlab|bitbucket)\.(?:com|org)\/(?:facebook|microsoft|google|googleapis|nodejs|npm|vercel|vuejs|angular|sveltejs|reactjs|kubernetes|docker|apache|openai|anthropics|huggingface|python|golang|rust-lang|tensorflow|pytorch|aws|awslabs|azure|elastic|grafana|prometheus|hashicorp|redis|mongodb|postgres|mysql|django|pallets|laravel|rails|spring-projects|expressjs|nestjs|webpack|vitejs|babel|eslint|prettier|jestjs|actions|github|gitlab-org|cloudflare|supabase|prisma|langchain-ai|razorpay|zerodha|features|topics|orgs|marketplace|collections|trending|sponsors|enterprise)\/?$/i;
 var globalPatterns = [
   {
     type: "EMAIL",
-    regex: /(?<![\w.+-])[a-z0-9](?:[a-z0-9._%+-]{0,63})@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]{2,24}(?![\w-])/gi,
-    validator: (val) => !/\.\./.test(val) && !/@(?:example|test|sample)\.(?:com|org)$/i.test(val),
+    regex: /(?<![\w.+-])[a-z0-9](?:[a-z0-9._%+-]{0,63})@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]{2,24}(?![a-z_]|-[a-z0-9])/gi,
+    validator: (val, _ctx, _text, _start, _end, opts) => !/\.\./.test(val) && !(opts?.skipFakeNumbers === true && /@(?:example|test|sample)\.(?:com|org)$/i.test(val)),
     priority: 90,
     severity: "high",
     confidence: 0.95
@@ -1129,6 +1290,16 @@ var globalPatterns = [
     severity: "critical"
   },
   {
+    type: "SSN",
+    regex: /(?<![\w-])(?!000|666|9\d\d)\d{3}[ -]?(?!00)\d{2}[ -]?(?!0000)\d{4}(?![\w-])/g,
+    context: keywords(["ssn", "social security", "social security number"]),
+    requireContext: true,
+    contextOnly: "before",
+    contextWindow: 30,
+    priority: 83,
+    severity: "critical"
+  },
+  {
     // international numbers other than +91 (those are handled by PHONE_IN)
     type: "PHONE",
     regex: /(?<![\w+])(?:\+|00)(?!91)[1-9]\d{0,2}[\s.-]?\(?\d{1,4}\)?(?:[\s.-]?\d{2,5}){2,4}(?![\w])/g,
@@ -1149,7 +1320,7 @@ var globalPatterns = [
   {
     type: "IP_ADDRESS",
     regex: /(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])/g,
-    validator: (val, ctx) => ipv4(val) && !/\b(?:version|ver|v)\s*$/i.test(ctx.split("\0")[0]),
+    validator: (val, ctx) => ipv4(val) && !/^(?:127\.|0\.0\.0\.0$)/.test(val) && !/\b(?:version|ver|v)\s*$/i.test(ctx.split("\0")[0]),
     priority: 60,
     severity: "medium"
   },
@@ -1168,8 +1339,8 @@ var globalPatterns = [
   },
   {
     type: "SOCIAL_PROFILE",
-    regex: /(?:https?:\/\/)?(?:www\.|[a-z]{2}\.)?(?:linkedin\.com\/in|github\.com|gitlab\.com|bitbucket\.org|twitter\.com|x\.com|instagram\.com|facebook\.com|fb\.com|t\.me|wa\.me|leetcode\.com(?:\/u)?|codechef\.com\/users|codeforces\.com\/profile|hackerrank\.com(?:\/profile)?|geeksforgeeks\.org\/user|auth\.geeksforgeeks\.org\/user|kaggle\.com|medium\.com|dev\.to|behance\.net|dribbble\.com|stackoverflow\.com\/users\/\d+|youtube\.com\/(?:@|c\/|channel\/)?|threads\.net\/@?|hashnode\.com\/@)\/?@?[A-Za-z0-9_.\-%]{2,100}\/?/gi,
-    validator: (val) => !/\/(?:login|signup|share|sharer|home|explore|search|about|help|settings|intent|hashtag|problems|contest|discuss|jobs|pricing|features)\b/i.test(val),
+    regex: /(?:https?:\/\/)?(?:www\.|[a-z]{2}\.)?(?:linkedin\.com\/in|github\.com|gitlab\.com|bitbucket\.org|twitter\.com|x\.com|instagram\.com|facebook\.com|fb\.com|t\.me|wa\.me|leetcode\.com(?:\/u)?|codechef\.com\/users|codeforces\.com\/profile|hackerrank\.com(?:\/profile)?|geeksforgeeks\.org\/user|auth\.geeksforgeeks\.org\/user|kaggle\.com|medium\.com|dev\.to|behance\.net|dribbble\.com|stackoverflow\.com\/users\/\d+|youtube\.com\/(?:@|c\/|channel\/)?|threads\.net\/@?|hashnode\.com\/@)\/?@?[A-Za-z0-9_.\-%]{2,100}(?:\/(?![A-Za-z0-9]))?/gi,
+    validator: (val) => !PROJECT_ORG.test(val) && !/\/(?:login|signup|share|sharer|home|explore|search|about|help|settings|intent|hashtag|problems|contest|discuss|jobs|pricing|features)\b/i.test(val),
     priority: 86,
     severity: "medium"
   },
@@ -1205,6 +1376,8 @@ var globalPatterns = [
 // src/patterns/secrets.js
 var secretPatterns = [
   { type: "PRIVATE_KEY", regex: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----[\s\S]+?-----END (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----/g },
+  // a key that was cut off, or is still arriving in a stream, has no END line yet
+  { type: "PRIVATE_KEY", regex: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----(?:\s|\\[rn])*(?:[A-Za-z-]+: [^\n]*\n\s*)*[A-Za-z0-9+/=]{16,}(?:(?:\s|\\[rn])+[A-Za-z0-9+/=]+)*/g, priority: 99 },
   { type: "API_KEY", regex: /(?<![\w-])sk-ant-[A-Za-z0-9_-]{20,}/g },
   { type: "API_KEY", regex: /(?<![\w-])sk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{20,}(?![\w-])/g },
   { type: "API_KEY", regex: /(?<![\w])(?:AKIA|ASIA)[0-9A-Z]{16}(?![\w])/g },
@@ -1224,9 +1397,9 @@ var secretPatterns = [
   { type: "URL_CREDENTIALS", regex: /\bhttps?:\/\/[^\s:@\/]+:([^\s@\/]+)@/gid, group: 1 },
   {
     type: "PASSWORD",
-    regex: /(?:\bpassword|\bpasswd|\bpwd|\bpasscode|\bpass\s?word)\s*(?:is|hai|:|=|-)\s*["']?([^\s"',;]{4,64})/gid,
+    regex: /(?:\bpassword|\bpasswd|\bpwd|\bpasscode|\bpass\s?word)["']?\s*(?:is|hai|:|=|-)\s*["']?([^\s"',;]{4,64})/gid,
     group: 1,
-    validator: (val) => !/^(?:incorrect|wrong|required|invalid|expired|weak|strong|changed|reset|empty|missing|mandatory|correct|same|different|updated|sent|not|too|the|your|my|is|hai|kya|ki|ke|ka|hidden|protected)$/i.test(val)
+    validator: (val) => !/^(?:incorrect|wrong|required|invalid|expired|weak|strong|changed|reset|empty|missing|mandatory|correct|same|different|updated|sent|not|too|the|your|my|is|hai|kya|ki|ke|ka|hidden|protected|string|text|null|undefined|true|false|none|optional|\*+|x+)$/i.test(val)
   },
   {
     type: "API_KEY",
@@ -1374,12 +1547,13 @@ kang khaira khehra mann maan nijjar pannu sahota sangha sarai sekhon sohal sohi 
 alvares andrade barreto braganza carvalho correia costa crasto cunha dcosta dcruz dias dmello fonseca
 furtado lewis lopes machado mascarenhas menezes miranda monteiro noronha rebello saldanha sequeira
 silva soares vaz
+khan khaan begum khatun khatoon bibi rao roy das dey pal sen shaik mohapatra behl lal ram raj dsilva dsa nanda rana
 batliwala bharucha billimoria contractor daruwala engineer godrej irani jeejeebhoy mistry patel sethna
 tata wadia
 borah chetia deka dutta goswami hazarika kakati mahanta medhi phukan rajkhowa sarma talukdar
 `.trim().split(/\s+/));
 var AMBIGUOUS_SURNAMES = new Set(
-  "more ram rai ray roy pal paul engineer contractor merchant tata sultan dave lad mane deo bal heer maan mann kang sant gola dias costa silva lewis vaz sarin lal das sen ali rao pai dua rana bose nanda chand gill singh kumar kaur dar mir lone wani kar nath dhar bhat george thomas joseph mathew jacob philip abraham anand gautam bhagat naik modi shah jain pinto lobo".split(" ")
+  "raj dey dsa more ram rai ray roy pal paul engineer contractor merchant tata sultan dave lad mane deo bal heer maan mann kang sant gola dias costa silva lewis vaz sarin lal das sen ali rao pai dua rana bose nanda chand gill singh kumar kaur dar mir lone wani kar nath dhar bhat george thomas joseph mathew jacob philip abraham anand gautam bhagat naik modi shah jain pinto lobo".split(" ")
 );
 var AMBIGUOUS_FIRST = new Set(
   "asha kiran pooja puja deepak prem amar raja rani sagar sunny lucky ram shiva hari krishna ganesh laxmi lakshmi durga sita gita geeta jai raj dev om shanti shakti chanda suraj chandan moti heera hira param vijay sai uma jaya radha noor sana suman vicky anand prakash bharat uday arjun mohan gopal govind madhav keshav vishnu shankar sonam khushi simran meena vidya padma lata kamala diya ritu sapna jyoti rekha md prince sunny angel rose daisy jasmine maya gyan kirti ratna tulsi indu rupa usha hema leela vani ira kabir som shiv shyam lakshya ganesh mahavir kamal jeevan ishwar nirmal vimal ratan sudha shobha raghu mithun pakhi charu".split(" ")
@@ -1397,7 +1571,14 @@ our his her their its i we you he she they it is am are was were be been will sh
 excel word office powerpoint outlook access teams sql azure aws google microsoft python java javascript react
 node angular vue linux windows android ios figma canva tableau power bi git docker kubernetes resume curriculum
 vitae profile summary objective education experience skills projects certifications achievements languages
+everyone everybody folks guys friends world back valued user users member members admin administrator
+hiring manager recruiter colleague colleagues both again default portal dashboard buddy there
 software developer engineer intern student fresher full stack frontend backend data analyst scientist designer
+`.trim().split(/\s+/));
+var THING_WORDS = new Set(`
+production staging development server database cluster container service status default budget report test demo sample
+example untitled unknown none null undefined string text required optional project task template summary premium basic
+standard free enterprise invoice settings config configuration dashboard homepage website app api module feature version
 `.trim().split(/\s+/));
 
 // src/finders/names.js
@@ -1409,14 +1590,15 @@ by kya kaise but or so please pls plz thanks thank hello hi hey good morning eve
 also too only just main mein hum we you he she they it this that was were will can not no yes ok okay mera meri
 mere naam name number no. s/o d/o w/o c/o son daughter wife husband father mother,
 `.trim().split(/\s+/));
+var NOT_PERSON = "file|user|host|domain|brand|company|product|variable|column|field|display|screen|app|application|project|class|function|table|database|db|business|shop|store|team|group|channel|code|bank|model|device|server|branch|course|package|key|event|plan|font|sheet|image|list|folder|item|tool|job|task|role|rule|policy|service|cluster|container|bucket|queue|topic|index|schema|template|campaign|category|tag|label|page|site|website|city|state|country|street|place|hotel|school|college|university|hospital|organi[sz]ation|org|firm|vendor|scheme|property|parameter|param|event|method|module|repo|repository|library|environment|env|region|resource|report|document|doc|workflow|pipeline|book|movie|song|medicine|drug|test|subject|game|network|wifi|printer|asset|metric|dataset|feature|component|section|layer|node|pod|namespace|space|room|building|project's|company's|product's";
 var STRONG = new RegExp(
   [
     String.raw`\bmy\s+(?:full\s+|good\s+|first\s+|last\s+)?name\s*(?:is|'s|:|-|=)?`,
     String.raw`\b(?:mera|meri|apna|hamara)\s+(?:naam|name)(?:\s+(?:hai|h))?`,
     String.raw`\b(?:naam|name)\s+(?:hai|h)\b`,
-    String.raw`(?<!\b(?:file|user|host|domain|brand|company|product|variable|column|field|display|screen|app|project|class|function|table|database|db|business|shop|store|team|group|channel|code|bank|model|device|server|branch|course|package|key)\s)` + String.raw`\b(?:(?:full|first|last|middle|sur|given|candidate'?s?|applicant'?s?|customer'?s?|patient'?s?|student'?s?|employee'?s?|account\s+holder'?s?|holder'?s?|father'?s?|mother'?s?|husband'?s?|wife'?s?|spouse'?s?|guardian'?s?|nominee'?s?|parent'?s?|contact)\s*)?name\s*(?::|-|=|\bis\b)`,
+    `(?<!\\b(?:${NOT_PERSON})\\s)` + String.raw`\b(?:(?:full|first|last|middle|sur|given|candidate'?s?|applicant'?s?|customer'?s?|patient'?s?|student'?s?|employee'?s?|account\s+holder'?s?|holder'?s?|father'?s?|mother'?s?|husband'?s?|wife'?s?|spouse'?s?|guardian'?s?|nominee'?s?|parent'?s?|contact)\s*)?name\s*(?::|-|=|\bis\b)`,
     String.raw`\b(?:naam|nam)\s*[:\-=]`,
-    String.raw`(?:(?<![a-z])[a-z]{1,20}_|\b)(?:full_?|first_?|last_?|customer_?|cust_?|user_?|contact_?|display_?)?name"?\s*[:=]\s*"?(?=[A-Za-z])`,
+    String.raw`(?:(?<![a-z])[a-z]{1,20}_|\b)(?:full_?|first_?|last_?|customer_?|cust_?|user_?|contact_?|display_?)?(?<!NOTPERSON)name"?\s*[:=]\s*"?(?=[A-Za-z])`.replace("NOTPERSON", `\\b(?:${NOT_PERSON})[\\s_-]`),
     String.raw`\b(?:s\/o|d\/o|w\/o|c\/o|son\s+of|daughter\s+of|wife\s+of|husband\s+of|father\s+name|mother\s+name)\s*[:\-]?`
   ].join("|"),
   "gi"
@@ -1495,6 +1677,7 @@ function findNames(text) {
     const read = readWords(text, m.index + m[0].length, 5);
     while (read.length && HONOR_WORDS.has(read[0].lower)) read.shift();
     const words = takeWhile(read, (w) => w.text.length > 1 || isInitial(w), { labelled: true });
+    if (words.length && (words.every((w) => THING_WORDS.has(w.lower)) || /^[^.]{2,}\.[a-z]{2,5}$/.test(words[0].text))) continue;
     const s = span(words, 0.95);
     if (s) out.push(s);
   }
@@ -1660,6 +1843,20 @@ var ADDRESS_WORD = /\b(?:road|rd|street|st|lane|marg|path|nagar|colony|sector|se
 var NAME_LINK = /\b(?:s\/o|d\/o|w\/o|c\/o|son of|daughter of|wife of|husband of|name|mr|mrs|ms|shri|smt|dr)\b/i;
 var ABBR = /(?:^|[\s,])(?:no|nr|opp|rd|st|h|d|flat|sec|ph|dist|distt|po|ps|p\.o|vill|teh|tq|tal|mg|ext|apt|bldg|blk|near|plot|old|new|jn|ave|marg|chs|soc|[a-z])$/i;
 var MAX_LEN = 180;
+var WEAK_MOVE = /^(?:shifted|moved|relocated|shifting|moving|relocating)\s/i;
+var WEAK_LIVE = /^(?:lives?|living|stay|staying)\s/i;
+var WEAK_SHIP = /^(?:shipping|delivery|billing|ship|deliver|send|courier)\b[^:]*-\s*$|^(?:shipping|delivery|billing)\s*:/i;
+var NOT_A_PLACE = /^(?:the|an?|our|my|your|his|her|their|this|that|these|it|peace|hope|fear|harmony|poverty|denial|constant|prod|production|staging|dev|development|memory|sync|touch|line|front|between)\b/i;
+function plausible(label, value, words) {
+  if (/^0x[0-9a-f]+/i.test(value) || /^(?:\d{1,3}\.){3}\d{1,3}/.test(value)) return false;
+  const digits = /\d/.test(value);
+  const place = HAS_PLACE.test(value) || /(?<!\d)[1-9]\d{2}\s?\d{3}(?!\d)/.test(value);
+  const structured = ADDRESS_WORD.test(value) && (digits || /,/.test(value) || /\b[A-Z][a-z]+\s+[A-Z][a-z]+/.test(value));
+  if (WEAK_MOVE.test(label)) return place || structured;
+  if (WEAK_LIVE.test(label)) return place || structured || !NOT_A_PLACE.test(value);
+  if (WEAK_SHIP.test(label)) return place || structured || words.length > 1 && digits && /,/.test(value);
+  return true;
+}
 var COMPANY = String.raw`(?:pvt\.?\s*ltd|private\s+limited|ltd|limited|llp|inc|corp|corporation|technologies|solutions|infotech|industries|enterprises|software|systems|consultancy)\.?`;
 var COMPANY_BEFORE = new RegExp(`\\b${COMPANY}\\s*[,\\-\u2013:]?\\s*$`, "i");
 var COMPANY_FIRST = new RegExp(`^[^,\\n]*\\b${COMPANY}\\s*(?:,|$)`, "i");
@@ -1709,7 +1906,7 @@ function findAddresses(text, opts) {
     const lead = text.slice(from).match(/^[\s:,-]*/)[0].length;
     const a = extend(text, from + lead, from + lead);
     const words = a.value.split(/[\s,]+/).filter(Boolean);
-    if (a.value.length < 3 || words.length < 1) continue;
+    if (a.value.length < 3 || words.length < 1 || !plausible(m[0], a.value, words)) continue;
     found.push({ start: a.start, end: a.end, confidence: words.length >= 2 || /\d/.test(a.value) ? 0.9 : 0.7 });
   }
   MARKER.lastIndex = 0;
@@ -1804,8 +2001,8 @@ var presets = {
   hipaa: {
     types: uniq(CONTACT, HEALTH, DEVICE, ["DATE_OF_BIRTH", "SSN", "VEHICLE_REG", "BANK_ACCOUNT", "CREDIT_CARD", "AADHAAR"])
   },
-  // everything, weaker matches and test-looking numbers too: best for prompts sent to third-party models
-  strict: { minConfidence: 0.4, skipFakeNumbers: false },
+  // everything, including weaker matches: best for prompts sent to third-party models
+  strict: { minConfidence: 0.4 },
   // only high-certainty matches, for analytics where false alarms are costly
   precise: { minConfidence: 0.8 }
 };
@@ -1816,9 +2013,61 @@ function resolvePreset(name) {
   return p;
 }
 
+// src/known.js
+var GENERIC_PARTS = new Set(
+  "kumar singh kaur devi lal ram bai ben bhai md mohd mohammad muhammad mohammed sri shri smt kumari begum khan sheikh shaikh syed".split(" ")
+);
+function valueKey(type, value, matchCase) {
+  if (matchCase) return value;
+  if (type === "PHONE_IN") {
+    const d = value.replace(/\D/g, "");
+    if (d.length >= 10) return d.slice(-10);
+  }
+  if (/\d/.test(value) && !new RegExp("\\p{L}{3,}[\\s,]+\\p{L}{2,}", "u").test(value)) return value.replace(/[\s.\-\/()]/g, "").toUpperCase();
+  return value.toLowerCase().replace(/\s+/g, " ").trim();
+}
+function learn(found, known2) {
+  for (const d of found) {
+    if (d.value.length > 200) continue;
+    const full = d.value.toLowerCase().replace(/\s+/g, " ").trim();
+    if (full.length >= 3 && !known2.has(full)) known2.set(full, { type: d.type, alias: d.alias ?? d.value, severity: d.severity });
+    if (d.type !== "NAME") continue;
+    for (const part of full.split(/[\s.]+/)) {
+      if (part.length < 3 || !new RegExp("^\\p{L}+$", "u").test(part) || NOT_NAME.has(part) || GENERIC_PARTS.has(part) || known2.has(part)) continue;
+      known2.set(part, { type: "NAME", alias: d.alias ?? d.value, severity: d.severity, part: true });
+    }
+  }
+}
+var cache = /* @__PURE__ */ new WeakMap();
+function knownRegex(known2) {
+  const hit = cache.get(known2);
+  if (hit && hit.size === known2.size) return hit.re;
+  const alts = [...known2.keys()].sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+"));
+  const re = alts.length ? new RegExp(`(?<![\\p{L}\\p{N}_@.])(?:${alts.join("|")})(?![\\p{L}\\p{N}_@])`, "giu") : null;
+  cache.set(known2, { size: known2.size, re });
+  return re;
+}
+function matchKnown(text, known2, found) {
+  const re = knownRegex(known2);
+  if (!re) return [];
+  const out = [];
+  re.lastIndex = 0;
+  let m;
+  while (m = re.exec(text)) {
+    const start = m.index;
+    const end = start + m[0].length;
+    if (overlapsAny(found, start, end)) continue;
+    const k = known2.get(m[0].toLowerCase().replace(/\s+/g, " "));
+    if (!k) continue;
+    out.push({ type: k.type, value: m[0], alias: k.alias, start, end, severity: k.severity ?? "high", confidence: k.part ? 0.75 : 0.9 });
+  }
+  return out;
+}
+
 // src/stream.js
 var DEFAULT_HOLD_BACK = 200;
 var CONTEXT_KEEP = 80;
+var MAX_WORD = 16384;
 var StreamRedactor = class {
   constructor(shield, options = {}) {
     this.shield = shield;
@@ -1826,6 +2075,7 @@ var StreamRedactor = class {
     this.state = options.state ?? shield.newState();
     this.context = "";
     this.buffer = "";
+    this.waitFor = 0;
   }
   get redactionMap() {
     return this.state.map;
@@ -1833,26 +2083,41 @@ var StreamRedactor = class {
   /** Add a chunk. Returns the redacted text that is safe to emit now (may be ""). */
   push(chunk) {
     this.buffer += chunk;
-    if (this.buffer.length <= this.holdBack) return "";
-    return this.#emit(false);
+    if (this.buffer.length <= Math.max(this.holdBack, this.waitFor)) return "";
+    const out = this.#emit(false);
+    this.waitFor = out ? 0 : this.buffer.length + 32;
+    return out;
   }
   /** Flush everything that is left. */
   end() {
     return this.#emit(true);
   }
+  // Like shield.find(), but values that may still be half a value are not remembered
+  #find(text) {
+    const found = this.shield.scan(text);
+    if (this.shield.options.propagate === false) return found;
+    const known2 = new Map(this.state.known);
+    learn(found, known2);
+    const extra = matchKnown(text, known2, found);
+    return extra.length ? [...found, ...extra].sort((a, b) => a.start - b.start) : found;
+  }
   #emit(final) {
     const full = this.context + this.buffer;
     const base = this.context.length;
-    const found = this.shield.find(full, this.state).filter((d) => d.end > base);
+    const found = this.#find(full).filter((d) => d.end > base);
     let cut = full.length;
     if (!final) {
       cut = full.length - this.holdBack;
-      const ws = full.lastIndexOf(" ", cut);
+      let ws = cut;
+      while (ws > base && !/\s/.test(full[ws])) ws--;
       if (ws > base) cut = ws;
+      else if (full.length - base < MAX_WORD) return "";
       for (const d of found) if (d.start < cut && d.end > cut) cut = d.start;
       if (cut <= base) return "";
     }
     const emitted = found.filter((d) => d.start >= base && d.end <= cut).map((d) => ({ ...d, start: d.start - base, end: d.end - base }));
+    this.state.known ??= /* @__PURE__ */ new Map();
+    learn(emitted, this.state.known);
     const piece = full.slice(base, cut);
     const out = this.shield.apply(piece, emitted, this.state).redacted;
     this.context = full.slice(Math.max(0, cut - CONTEXT_KEEP), cut);
@@ -1914,54 +2179,265 @@ async function* restoreAsyncIterable(redactionMap, source, options) {
   if (rest) yield rest;
 }
 
-// src/known.js
-var GENERIC_PARTS = new Set(
-  "kumar singh kaur devi lal ram bai ben bhai md mohd mohammad muhammad mohammed sri shri smt kumari begum khan sheikh shaikh syed".split(" ")
-);
-function valueKey(type, value, matchCase) {
-  if (matchCase) return value;
-  if (type === "PHONE_IN") {
-    const d = value.replace(/\D/g, "");
-    if (d.length >= 10) return d.slice(-10);
+// src/hash.js
+var K = new Uint32Array([
+  1116352408,
+  1899447441,
+  3049323471,
+  3921009573,
+  961987163,
+  1508970993,
+  2453635748,
+  2870763221,
+  3624381080,
+  310598401,
+  607225278,
+  1426881987,
+  1925078388,
+  2162078206,
+  2614888103,
+  3248222580,
+  3835390401,
+  4022224774,
+  264347078,
+  604807628,
+  770255983,
+  1249150122,
+  1555081692,
+  1996064986,
+  2554220882,
+  2821834349,
+  2952996808,
+  3210313671,
+  3336571891,
+  3584528711,
+  113926993,
+  338241895,
+  666307205,
+  773529912,
+  1294757372,
+  1396182291,
+  1695183700,
+  1986661051,
+  2177026350,
+  2456956037,
+  2730485921,
+  2820302411,
+  3259730800,
+  3345764771,
+  3516065817,
+  3600352804,
+  4094571909,
+  275423344,
+  430227734,
+  506948616,
+  659060556,
+  883997877,
+  958139571,
+  1322822218,
+  1537002063,
+  1747873779,
+  1955562222,
+  2024104815,
+  2227730452,
+  2361852424,
+  2428436474,
+  2756734187,
+  3204031479,
+  3329325298
+]);
+var bytes = (s) => new TextEncoder().encode(s);
+function sha256(data) {
+  const len = data.length;
+  const padded = new Uint8Array(len + 72 >> 6 << 6);
+  padded.set(data);
+  padded[len] = 128;
+  const view = new DataView(padded.buffer);
+  view.setUint32(padded.length - 8, Math.floor(len / 536870912));
+  view.setUint32(padded.length - 4, len << 3);
+  const h = new Uint32Array([1779033703, 3144134277, 1013904242, 2773480762, 1359893119, 2600822924, 528734635, 1541459225]);
+  const w = new Uint32Array(64);
+  const rot = (x, n) => x >>> n | x << 32 - n;
+  for (let off = 0; off < padded.length; off += 64) {
+    for (let i = 0; i < 16; i++) w[i] = view.getUint32(off + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rot(w[i - 15], 7) ^ rot(w[i - 15], 18) ^ w[i - 15] >>> 3;
+      const s1 = rot(w[i - 2], 17) ^ rot(w[i - 2], 19) ^ w[i - 2] >>> 10;
+      w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+    }
+    let [a, b, c, d, e, f, g, x] = h;
+    for (let i = 0; i < 64; i++) {
+      const t1 = x + (rot(e, 6) ^ rot(e, 11) ^ rot(e, 25)) + (e & f ^ ~e & g) + K[i] + w[i] | 0;
+      const t2 = (rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + (a & b ^ a & c ^ b & c) | 0;
+      x = g;
+      g = f;
+      f = e;
+      e = d + t1 | 0;
+      d = c;
+      c = b;
+      b = a;
+      a = t1 + t2 | 0;
+    }
+    h[0] += a;
+    h[1] += b;
+    h[2] += c;
+    h[3] += d;
+    h[4] += e;
+    h[5] += f;
+    h[6] += g;
+    h[7] += x;
   }
-  if (/\d/.test(value) && !new RegExp("\\p{L}{3,}[\\s,]+\\p{L}{2,}", "u").test(value)) return value.replace(/[\s.\-\/()]/g, "").toUpperCase();
-  return value.toLowerCase().replace(/\s+/g, " ").trim();
+  const out = new Uint8Array(32);
+  const o = new DataView(out.buffer);
+  h.forEach((v, i) => o.setUint32(i * 4, v));
+  return out;
 }
-function learn(found, known2) {
-  for (const d of found) {
-    const full = d.value.toLowerCase().replace(/\s+/g, " ").trim();
-    if (full.length >= 3 && !known2.has(full)) known2.set(full, { type: d.type, alias: d.alias ?? d.value, severity: d.severity });
-    if (d.type !== "NAME") continue;
-    for (const part of full.split(/[\s.]+/)) {
-      if (part.length < 3 || !new RegExp("^\\p{L}+$", "u").test(part) || NOT_NAME.has(part) || GENERIC_PARTS.has(part) || known2.has(part)) continue;
-      known2.set(part, { type: "NAME", alias: d.alias ?? d.value, severity: d.severity, part: true });
+function hmacHex(key, message) {
+  let k = bytes(key);
+  if (k.length > 64) k = sha256(k);
+  const inner = new Uint8Array(64).fill(54);
+  const outer = new Uint8Array(64).fill(92);
+  k.forEach((b, i) => {
+    inner[i] ^= b;
+    outer[i] ^= b;
+  });
+  const join = (a, b) => {
+    const r = new Uint8Array(a.length + b.length);
+    r.set(a);
+    r.set(b, a.length);
+    return r;
+  };
+  return [...sha256(join(outer, sha256(join(inner, bytes(message)))))].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// src/object.js
+var LETTERS = new RegExp("\\p{L}{2}", "u");
+var digitCount = (min, max) => (v) => {
+  const n = digitsOf(v).length;
+  return n >= min && n <= max && /^[\d\s+().\-\/]+$/.test(v);
+};
+var secret = (v) => v.length >= 4 && !/\s/.test(v.trim()) && !/^(?:true|false|null|undefined|none|string|text|\*+|x+|\[.*\])$/i.test(v.trim());
+var person = (v) => LETTERS.test(v) && v.length <= 80 && !/[_@<>{}\/\\=]|\d/.test(v);
+var FIELD_RULES = [
+  [/^(?:(?:user|login|account|admin|db|old|new|current|confirm)?(?:password|passwd|pwd|passcode|passphrase)(?:confirm(?:ation)?)?)$/, "PASSWORD", secret],
+  [/^(?:api(?:key|secret)|secretkey|clientsecret|(?:access|refresh|auth|id|bearer|session|csrf)token|privatekey|accesskeysecret|secretaccesskey|webhooksecret)$/, "API_KEY", (v) => v.length >= 8 && secret(v)],
+  [/^(?:(?:user|customer|contact|home|work|office|primary|secondary|alt(?:ernate)?|emergency|guardian|father|mother|parent|registered|whatsapp|billing|shipping|receiver|sender)*(?:phone|mobile|telephone|whatsapp|cell(?:phone)?|landline)(?:no|num|number)?\d?|contact(?:no|num|number)|tel|msisdn)$/, "PHONE_IN", digitCount(7, 15)],
+  [/^(?:aadh?aa?r|adhaa?r)(?:card)?(?:no|num|number|id)?$/, "AADHAAR", digitCount(12, 12)],
+  [/^pan(?:card)?(?:no|num|number)?$/, "PAN", (v) => /^\s*[a-z]{5}[\s-]?\d{4}[\s-]?[a-z]\s*$/i.test(v)],
+  [/^(?:first|last|middle|full|given|family|sur|father|mother|husband|wife|spouse|guardian|nominee|parent|customer|patient|student|employee|candidate|applicant|cardholder|accountholder|holder|beneficiary|contact|sender|receiver|recipient|passenger|guest|maiden|legal|owner|driver|person|billing|shipping)s?name$|^surname$/, "NAME", person],
+  [/^(?:(?:home|office|permanent|current|residential|billing|shipping|delivery|postal|street|mailing|correspondence|communication|present|customer|full)?address(?:line)?\d?|addr(?:ess)?(?:line)?\d?)$/, "ADDRESS", (v) => LETTERS.test(v) && /\d|,|\s/.test(v.trim()) && !/^\s*(?:0x|https?:)|@/i.test(v)],
+  [/^(?:otp|onetimepassword|verificationcode|otpcode)$/, "OTP", digitCount(4, 8)],
+  [/^(?:cvv2?|cvc2?|securitycode)$/, "CVV", digitCount(3, 4)],
+  [/^(?:upi|atm|card|m|t|debit|credit)pin$/, "PIN_SECRET", digitCount(4, 6)],
+  [/^(?:pin|postal|zip)code$/, "PINCODE", digitCount(6, 6)],
+  [/^(?:card|creditcard|debitcard)(?:no|num|number)$/, "CREDIT_CARD", digitCount(12, 19)],
+  [/^(?:(?:bank)?acc(?:oun)?t(?:no|num|number)|ac(?:c)?no|accno|bankaccount|bankacc(?:oun)?t|beneficiaryaccount)$/, "BANK_ACCOUNT", digitCount(6, 20)],
+  [/^(?:dob|dateofbirth|birthdate|birthday)$/, "DATE_OF_BIRTH", (v) => /\d/.test(v) && v.length <= 40],
+  [/^(?:passport)(?:no|num|number)?$/, "PASSPORT_IN", (v) => /^\s*[a-z][\s-]?\d[\d\s]{5,8}\s*$/i.test(v)],
+  [/^(?:voter(?:id)?|epic)(?:no|num|number|card)?$/, "VOTER_ID", (v) => /^\s*[a-z]{2,3}[\d\/]{6,14}\s*$/i.test(v)],
+  [/^(?:dl|drivinglicen[cs]e|licen[cs]e)(?:no|num|number)$|^drivinglicen[cs]e$/, "DRIVING_LICENSE", (v) => /\d{5}/.test(v) && v.length <= 25],
+  [/^uan(?:no|num|number)?$/, "UAN", digitCount(12, 12)],
+  [/^(?:ssn|socialsecuritynumber)$/, "SSN", digitCount(9, 9)]
+];
+var PERSON_FIELD = /^(?:email(?:id|address)?|phone(?:no|number)?|mobile(?:no|number)?|contact(?:no|number)?|dob|dateofbirth|age|gender|sex|aadhaar(?:no|number)?|pan(?:no|number)?|address|surname|relation(?:ship)?|designation|whatsapp)$/;
+var keyId = (key) => String(key).toLowerCase().replace(/[^a-z0-9]/g, "");
+var spaced = (key) => String(key).replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_\-.]+/g, " ");
+function fieldType(key, value, siblings = []) {
+  const id = keyId(key);
+  if (id === "name") return person(value) && siblings.some((k) => PERSON_FIELD.test(keyId(k))) ? "NAME" : void 0;
+  for (const [re, type, ok] of FIELD_RULES) if (re.test(id)) return ok(value) ? type : void 0;
+}
+var setOwn = (o, k, value) => Object.defineProperty(o, k, { value, writable: true, enumerable: true, configurable: true });
+function walk(value, onLeaf, { skipKeys = [], onKey } = {}) {
+  const skip = new Set(skipKeys);
+  const seen = /* @__PURE__ */ new Map();
+  const visit = (v, set, key, siblings) => {
+    if (typeof v === "string") return onLeaf({ text: v, key, siblings, set });
+    if (typeof v === "number" || typeof v === "bigint") return onLeaf({ text: String(v), number: true, key, siblings, set });
+    if (!v || typeof v !== "object" || v instanceof Date || v instanceof RegExp || ArrayBuffer.isView(v) || v instanceof ArrayBuffer) return;
+    if (seen.has(v)) return set(seen.get(v));
+    if (Array.isArray(v)) {
+      const out2 = v.slice();
+      seen.set(v, out2);
+      set(out2);
+      v.forEach((x, i) => visit(x, (n) => out2[i] = n, typeof key === "string" ? key.replace(/s$/i, "") : key, []));
+      return;
+    }
+    if (v instanceof Map) {
+      const entries = [...v];
+      const out2 = new Map(entries);
+      seen.set(v, out2);
+      set(out2);
+      const names2 = entries.map(([k]) => k);
+      for (const [k, x] of entries) if (!skip.has(k)) visit(x, (n) => out2.set(k, n), k, names2);
+      return;
+    }
+    if (v instanceof Set) {
+      const items = [...v];
+      const out2 = /* @__PURE__ */ new Set();
+      seen.set(v, out2);
+      set(out2);
+      items.forEach((x, i) => visit(x, (n) => items[i] = n, key, []));
+      onLeaf({ done: () => items.forEach((x) => out2.add(x)) });
+      return;
+    }
+    if (v instanceof Error) {
+      const out2 = Object.create(Object.getPrototypeOf(v));
+      seen.set(v, out2);
+      set(out2);
+      for (const k of Object.getOwnPropertyNames(v)) {
+        Object.defineProperty(out2, k, { value: v[k], writable: true, configurable: true, enumerable: Object.prototype.propertyIsEnumerable.call(v, k) });
+        if (!skip.has(k)) visit(v[k], (n) => out2[k] = n, k, []);
+      }
+      return;
+    }
+    if (typeof v.toJSON === "function") {
+      const json = v.toJSON();
+      if (json !== v) {
+        set(json);
+        return visit(json, set, key, siblings);
+      }
+    }
+    const names = Object.keys(v);
+    const out = {};
+    seen.set(v, out);
+    set(out);
+    for (const k of names) {
+      setOwn(out, k, v[k]);
+      if (!skip.has(k)) visit(v[k], (n) => setOwn(out, k, n), k, names);
+    }
+    if (onKey) onLeaf({ done: () => renameKeys(out, onKey) });
+  };
+  let root = value;
+  visit(value, (n) => root = n);
+  return () => root;
+}
+function renameKeys(obj, rename) {
+  const entries = Object.entries(obj);
+  const renamed = entries.map(([k, v]) => [rename(k), v]);
+  if (renamed.every(([k], i) => k === entries[i][0])) return;
+  for (const [k] of entries) delete obj[k];
+  for (const [k, v] of renamed) setOwn(obj, k, v);
+}
+function scanLeaf(shield, leaf) {
+  const { text, key, siblings, number } = leaf;
+  const named = typeof key === "string" && shield.options.fieldNames !== false;
+  const type = named ? fieldType(key, text, siblings) : void 0;
+  if (number) {
+    if (!type && text.length < 9) return [];
+    const lead = named ? spaced(key) + ": " : "";
+    if (!type) {
+      return shield.scan(lead + text).filter((d) => d.start >= lead.length).map((d) => ({ ...d, start: d.start - lead.length, end: d.end - lead.length }));
     }
   }
-}
-var cache = /* @__PURE__ */ new WeakMap();
-function knownRegex(known2) {
-  const hit = cache.get(known2);
-  if (hit && hit.size === known2.size) return hit.re;
-  const alts = [...known2.keys()].sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+"));
-  const re = alts.length ? new RegExp(`(?<![\\p{L}\\p{N}_@.])(?:${alts.join("|")})(?![\\p{L}\\p{N}_@])`, "giu") : null;
-  cache.set(known2, { size: known2.size, re });
-  return re;
-}
-function matchKnown(text, known2, found) {
-  const re = knownRegex(known2);
-  if (!re) return [];
-  const out = [];
-  re.lastIndex = 0;
-  let m;
-  while (m = re.exec(text)) {
-    const start = m.index;
-    const end = start + m[0].length;
-    if (found.some((d) => d.start < end && start < d.end)) continue;
-    const k = known2.get(m[0].toLowerCase().replace(/\s+/g, " "));
-    if (!k) continue;
-    out.push({ type: k.type, value: m[0], alias: k.alias, start, end, severity: k.severity ?? "high", confidence: k.part ? 0.75 : 0.9 });
-  }
-  return out;
+  const found = shield.scan(text);
+  if (!type || !shield.detects(type)) return found;
+  const start = text.length - text.trimStart().length;
+  const end = text.trimEnd().length;
+  if (found.some((d) => d.start <= start && d.end >= end)) return found;
+  const value = text.slice(start, end);
+  if (shield.isAllowed(value) || shield.isTestValue(value)) return found;
+  return [{ type, value, start, end, severity: "high", confidence: 0.9 }];
 }
 
 // src/index.js
@@ -1976,14 +2452,43 @@ var DEFAULTS = {
   minConfidence: 0.5,
   maskChar: "X",
   keepLast: 4,
-  maxInputSize: 5e6
+  maxInputSize: 5e6,
+  skipFakeNumbers: false
 };
+var MODES = ["placeholder", "mask", "mask-all", "remove", "hash"];
+var FULLY_MASKED = /^(?:PASSWORD|API_KEY|PRIVATE_KEY|JWT|BEARER_TOKEN|CONNECTION_STRING|URL_CREDENTIALS|CVV|OTP|PIN_SECRET|DATE_OF_BIRTH|CARD_EXPIRY)$/;
+function checkOptions(o, known2) {
+  if (typeof o.mode !== "function" && !MODES.includes(o.mode)) {
+    throw new TypeError(`piilite: unknown mode "${o.mode}". Use one of: ${MODES.join(", ")}, or a function`);
+  }
+  if (o.mode === "hash" && !(typeof o.hashKey === "string" && o.hashKey.length >= 16)) {
+    throw new TypeError('piilite: mode "hash" needs a secret `hashKey` of at least 16 characters (phone numbers and IDs are easy to guess from an unkeyed hash)');
+  }
+  for (const name of ["types", "include", "exclude"]) {
+    if (o[name] == null) continue;
+    if (!Array.isArray(o[name])) throw new TypeError(`piilite: \`${name}\` must be an array of type names`);
+    for (const t of o[name]) {
+      if (known2.has(t)) continue;
+      const near = [...known2].map((k) => [distance(String(t).toUpperCase(), k), k]).sort((a, b) => a[0] - b[0])[0];
+      throw new TypeError(`piilite: unknown type "${t}" in \`${name}\`.${near && near[0] <= 3 ? ` Did you mean "${near[1]}"?` : ""} See PII_TYPES for the list`);
+    }
+  }
+}
+function distance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
 function escapeRe(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 function mask(value, type, opts) {
   const ch = opts.maskChar;
-  if (opts.mode === "mask-all") return value.replace(/[\p{L}\p{N}]/gu, ch);
+  if (opts.mode === "mask-all" || FULLY_MASKED.test(type)) return value.replace(/[\p{L}\p{N}]/gu, ch);
   if (type === "EMAIL" && value.includes("@")) {
     const [user, domain] = value.split("@");
     return user[0] + ch.repeat(Math.max(1, user.length - 1)) + "@" + domain;
@@ -2005,6 +2510,7 @@ var Piilite = class {
     const preset = resolvePreset(options.preset);
     this.options = { ...DEFAULTS, ...preset, ...options };
     const { types, exclude, include = [], customPatterns = [] } = this.options;
+    checkOptions(this.options, /* @__PURE__ */ new Set([...PII_TYPES, ...customPatterns.map((p) => p.type)]));
     let patterns = [...builtinPatterns, ...customPatterns];
     patterns = patterns.filter((p) => !p.optIn || include.includes(p.type) || types?.includes(p.type));
     if (types?.length) patterns = patterns.filter((p) => types.includes(p.type) || include.includes(p.type));
@@ -2015,7 +2521,20 @@ var Piilite = class {
   /** Find PII without changing the text. */
   scan(text) {
     if (typeof text !== "string" || !text) return [];
-    return findAll(text, this.patterns, this.options).filter((d) => !this.allow.some((re) => re.test(d.value))).map(({ pattern, ...d }) => d);
+    return findAll(text, this.patterns, this.options).filter((d) => !this.isAllowed(d.value)).map(({ pattern, ...d }) => d);
+  }
+  /** True when this instance looks for `type`. */
+  detects(type) {
+    return (this.typeSet ??= new Set(this.patterns.map((p) => p.type))).has(type);
+  }
+  isAllowed(value) {
+    return this.allow.some((re) => {
+      re.lastIndex = 0;
+      return re.test(value);
+    });
+  }
+  isTestValue(value) {
+    return this.options.skipFakeNumbers === true && /^[\d\s+().\-]{4,}$/.test(value) && isJunkNumber(digitsOf(value));
   }
   /** True when the text contains any PII. */
   hasPII(text) {
@@ -2023,7 +2542,14 @@ var Piilite = class {
   }
   /** Fresh placeholder state; share one across calls to keep numbering consistent. */
   newState() {
-    return { counters: {}, seen: /* @__PURE__ */ new Map(), map: {}, known: /* @__PURE__ */ new Map() };
+    return { counters: {}, seen: /* @__PURE__ */ new Map(), map: {}, known: /* @__PURE__ */ new Map(), reserved: /* @__PURE__ */ new Set(), ambiguous: /* @__PURE__ */ new Set(), total: 0 };
+  }
+  // Text may already contain something like "[NAME_1]" (an older answer, a
+  // template). Those numbers are skipped, so restore() cannot fill them in.
+  #reserve(text, state) {
+    if (this.options.mode !== "placeholder" || !text.includes("_")) return;
+    state.reserved ??= /* @__PURE__ */ new Set();
+    for (const [p] of text.matchAll(/\[[A-Z][A-Z0-9_]*_\d+\]/g)) if (!Object.hasOwn(state.map, p)) state.reserved.add(p);
   }
   /**
    * Matches in `text`: what the rules find, plus every value this state has seen
@@ -2050,17 +2576,27 @@ var Piilite = class {
       if (placeholder === void 0) {
         if (typeof opts.mode === "function") placeholder = opts.mode(d);
         else if (opts.mode === "placeholder") {
-          state.counters[d.type] = (state.counters[d.type] ?? 0) + 1;
-          placeholder = opts.placeholder ? opts.placeholder(d.type, state.counters[d.type], d.value) : `[${d.type}_${state.counters[d.type]}]`;
-        } else if (opts.mode === "remove") placeholder = "";
+          do {
+            state.counters[d.type] = (state.counters[d.type] ?? 0) + 1;
+            placeholder = opts.placeholder ? opts.placeholder(d.type, state.counters[d.type], d.value) : `[${d.type}_${state.counters[d.type]}]`;
+          } while (!opts.placeholder && state.reserved?.has(placeholder));
+        } else if (opts.mode === "hash") placeholder = `[${d.type}_${hmacHex(opts.hashKey, key).slice(0, 16)}]`;
+        else if (opts.mode === "remove") placeholder = "";
         else placeholder = mask(d.value, d.type, opts);
         state.seen.set(key, placeholder);
-        if (placeholder) state.map[placeholder] = original;
-      } else if (placeholder && new RegExp("\\p{Lu}", "u").test(original) && state.map[placeholder] === state.map[placeholder].toLowerCase()) {
+        if (placeholder) {
+          if (state.ambiguous?.has(placeholder)) {
+          } else if (Object.hasOwn(state.map, placeholder)) {
+            delete state.map[placeholder];
+            (state.ambiguous ??= /* @__PURE__ */ new Set()).add(placeholder);
+          } else state.map[placeholder] = original;
+        }
+      } else if (placeholder && Object.hasOwn(state.map, placeholder) && new RegExp("\\p{Lu}", "u").test(original) && state.map[placeholder] === state.map[placeholder].toLowerCase()) {
         state.map[placeholder] = original;
       }
       out += text.slice(last, d.start) + placeholder;
       last = d.end;
+      state.total = (state.total ?? 0) + 1;
       detections.push({
         type: d.type,
         value: d.value,
@@ -2080,6 +2616,7 @@ var Piilite = class {
   detect(text, state = this.newState(), scanned) {
     const t0 = Date.now();
     const input = typeof text === "string" ? text : "";
+    this.#reserve(input, state);
     const { redacted, detections } = this.apply(input, this.find(input, state, scanned), state);
     const byType = {};
     for (const d of detections) byType[d.type] = (byType[d.type] ?? 0) + 1;
@@ -2102,44 +2639,86 @@ var Piilite = class {
    * first, so a name found in a document is also masked in a question that only
    * says "rahul" (RAG: pass the question, the passages and the history together).
    */
-  detectAll(texts, state = this.newState()) {
+  detectAll(texts, state = this.newState(), scanned) {
     const inputs = texts.map((t) => typeof t === "string" ? t : "");
-    const scans = inputs.map((t) => this.scan(t));
+    const scans = scanned ?? inputs.map((t) => this.scan(t));
+    for (const t of inputs) this.#reserve(t, state);
     state.known ??= /* @__PURE__ */ new Map();
     for (const found of scans) learn(found, state.known);
     return inputs.map((t, i) => this.detect(t, state, scans[i]));
+  }
+  /**
+   * scan() plus the async `recognizers` option (an AI name model, an internal
+   * API). Rule matches win where both find something. A recognizer that fails
+   * rejects the call, so unmasked text is never returned by accident.
+   */
+  async scanAsync(text, scanned) {
+    if (typeof text !== "string" || !text) return [];
+    const found = scanned ?? this.scan(text);
+    const extra = (await Promise.all((this.options.recognizers ?? []).map((fn) => fn(text)))).flat();
+    const { types, include = [], exclude = [], minConfidence } = this.options;
+    extra.sort((a, b) => (b.confidence ?? 0.8) - (a.confidence ?? 0.8) || b.end - b.start - (a.end - a.start));
+    const taken = [...found];
+    for (const e of extra) {
+      const confidence = e.confidence ?? 0.8;
+      if (!e.type || !(e.end > e.start) || confidence < minConfidence) continue;
+      if (exclude.includes(e.type) || types?.length && !types.includes(e.type) && !include.includes(e.type)) continue;
+      const value = text.slice(e.start, e.end);
+      if (this.isAllowed(value) || taken.some((d) => d.start < e.end && e.start < d.end)) continue;
+      taken.push({ type: e.type, value, start: e.start, end: e.end, severity: e.severity ?? "high", confidence });
+    }
+    return taken.sort((a, b) => a.start - b.start);
+  }
+  /** detect() that also runs the async `recognizers`. */
+  async detectAsync(text, state = this.newState()) {
+    return this.detect(text, state, await this.scanAsync(text));
+  }
+  async redactAsync(text) {
+    return (await this.detectAsync(text)).redacted;
+  }
+  async detectAllAsync(texts, state = this.newState(), scanned) {
+    return this.detectAll(texts, state, await Promise.all(texts.map((t, i) => this.scanAsync(t, scanned?.[i]))));
   }
   /** detectAll() that returns only the redacted strings. */
   redactAll(texts, state) {
     return this.detectAll(texts, state).map((r) => r.redacted);
   }
   /**
-   * Redact every string inside an object or array (e.g. a chat payload or a
-   * tool result). All strings are scanned first and share placeholders, so the
-   * same value always gets the same placeholder. `skipKeys` leaves fields as-is.
+   * Redact every string and long number inside an object or array (a chat
+   * payload, a form, a tool result). All values are scanned first and share
+   * placeholders. Field names count as clues: `{ phone: 9123456780 }` and
+   * `{ password: "hunter2" }` are masked (`fieldNames: false` turns that off).
+   * `skipKeys` leaves fields as they are; `redactKeys` also masks PII in keys.
    */
-  redactObject(value, { skipKeys = [], state = this.newState() } = {}) {
-    const skip = new Set(skipKeys);
-    const strings = [];
-    const collect = (v) => {
-      if (typeof v === "string") strings.push(v);
-      else if (Array.isArray(v)) v.forEach(collect);
-      else if (v && typeof v === "object" && !(v instanceof Date)) {
-        for (const [k, x] of Object.entries(v)) if (!skip.has(k)) collect(x);
+  redactObject(value, { skipKeys = [], redactKeys = false, state = this.newState() } = {}) {
+    const job = this.#collect(value, { skipKeys, redactKeys, state });
+    return job.finish(this.detectAll(job.texts, state, job.leaves.map((l) => scanLeaf(this, l))));
+  }
+  /** redactObject() that also runs the async `recognizers`. */
+  async redactObjectAsync(value, { skipKeys = [], redactKeys = false, state = this.newState() } = {}) {
+    const job = this.#collect(value, { skipKeys, redactKeys, state });
+    return job.finish(await this.detectAllAsync(job.texts, state, job.leaves.map((l) => scanLeaf(this, l))));
+  }
+  #collect(value, { skipKeys, redactKeys, state }) {
+    const leaves = [];
+    const after = [];
+    const onKey = redactKeys ? (k) => this.detect(k, state).redacted : void 0;
+    const result = walk(value, (leaf) => leaf.done ? after.push(leaf.done) : leaves.push(leaf), { skipKeys, onKey });
+    return {
+      leaves,
+      texts: leaves.map((l) => l.text),
+      finish: (found) => {
+        found.forEach((r, i) => {
+          if (r.redacted !== leaves[i].text) leaves[i].set(r.redacted);
+        });
+        for (const done of after) done();
+        return { value: result(), redactionMap: state.map };
       }
     };
-    collect(value);
-    const redacted = this.redactAll(strings, state);
-    let i = 0;
-    const rebuild = (v) => {
-      if (typeof v === "string") return redacted[i++];
-      if (Array.isArray(v)) return v.map(rebuild);
-      if (v && typeof v === "object" && !(v instanceof Date)) {
-        return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, skip.has(k) ? x : rebuild(x)]));
-      }
-      return v;
-    };
-    return { value: rebuild(value), redactionMap: state.map };
+  }
+  /** Put the original values back into every string of an object. */
+  restoreObject(value, redactionMap, options) {
+    return restoreObject(value, redactionMap, options);
   }
   /**
    * A session keeps one set of placeholders across many calls: mask the
@@ -2158,8 +2737,11 @@ var Piilite = class {
       redact: (text) => self.detect(text, state).redacted,
       detectAll: (texts) => self.detectAll(texts, state),
       redactAll: (texts) => self.redactAll(texts, state),
+      detectAsync: (text) => self.detectAsync(text, state),
+      redactObjectAsync: (value, options) => self.redactObjectAsync(value, { ...options, state }),
       redactObject: (value, options) => self.redactObject(value, { ...options, state }),
       restore: (text, options) => restore(text, state.map, options),
+      restoreObject: (value, options) => restoreObject(value, state.map, options),
       createRestoreStream: (options) => new RestoreStream(state.map, options),
       restoreStream: (source, options) => restoreAsyncIterable(state.map, source, options),
       createStream: (options) => new StreamRedactor(self, { ...options, state })
@@ -2214,6 +2796,15 @@ function restore(text, redactionMap, { fuzzy = true } = {}) {
     const key = `${(a ?? c).toUpperCase().replace(/[\s-]+/g, "_")}_${b ?? d}`;
     return canonical.get(key) ?? whole;
   });
+}
+function restoreObject(value, redactionMap, options) {
+  const after = [];
+  const result = walk(value, (leaf) => {
+    if (leaf.done) after.push(leaf.done);
+    else if (!leaf.number) leaf.set(restore(leaf.text, redactionMap, options));
+  });
+  for (const done of after) done();
+  return result();
 }
 var FUZZY_BRACKETS = /\[\s*([A-Za-z][A-Za-z0-9_]*(?:[\s-]+[A-Za-z][A-Za-z0-9_]*)*?)[\s_-]+(\d+)\s*\]/g;
 var FUZZY_ALL = new RegExp(`${FUZZY_BRACKETS.source}|\\b([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*?)_(\\d+)\\b`, "g");

@@ -27,20 +27,20 @@ var import_index = require("./index.cjs");
 function piiliteMiddleware(options = {}) {
   const { shield = new import_index.Piilite(options), fields = ["body"], skipKeys = [], block = false, onBlock } = options;
   return function piilite(req, res, next) {
-    const maps = {};
-    let count = 0;
+    const state = shield.newState();
     for (const field of fields) {
       const input = req[field];
       if (input == null) continue;
-      const { value, redactionMap } = shield.redactObject(input, { skipKeys });
-      Object.assign(maps, redactionMap);
-      count += Object.keys(redactionMap).length;
-      if (field === "query" && typeof input === "object") {
-        for (const k of Object.keys(input)) delete input[k];
-        Object.assign(input, value);
-      } else req[field] = value;
+      const { value } = shield.redactObject(input, { skipKeys, state });
+      Object.defineProperty(req, field, { value, writable: true, enumerable: true, configurable: true });
     }
-    req.pii = { count, redactionMap: maps, restore: (text) => (0, import_index.restore)(text, maps) };
+    const count = state.total;
+    req.pii = {
+      count,
+      redactionMap: state.map,
+      restore: (text) => (0, import_index.restore)(text, state.map),
+      restoreObject: (value) => (0, import_index.restoreObject)(value, state.map)
+    };
     if (block && count > 0) {
       if (onBlock) return onBlock(req, res, next);
       res.statusCode = 422;

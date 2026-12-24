@@ -6,7 +6,8 @@
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![types: TypeScript](https://img.shields.io/badge/types-TypeScript-3178c6.svg)](index.d.ts)
 
-**Lightweight, zero-dependency, India-first PII detection and masking for JavaScript.**
+**PII detection, redaction and masking for JavaScript and LLM apps, with first-class support for Indian data.
+Zero dependencies.**
 
 **Docs and live playground: [aman5062.github.io/Piilite](https://aman5062.github.io/Piilite/)** · **npm: [piilite](https://www.npmjs.com/package/piilite)**
 
@@ -16,13 +17,15 @@ addresses, OTPs, API keys and more. The core uses patterns, checksums and rules 
 calls, no dependencies. An optional bridge adds [OpenRedaction](https://github.com/sam247/openredaction)'s global
 pattern library and document processors on top.
 
-- **28 KB gzipped**, zero dependencies, ESM + CommonJS, Node 18+, Bun, Deno, browsers
+- **35 KB gzipped**, zero dependencies, ESM + CommonJS, Node 18+, Bun, Deno, browsers
 - **Fast**: about 1.5 ms for a 1 KB message, 37 ms worst case on 20 KB of hostile input (ReDoS-tested)
 - **Real checksums**: Verhoeff (Aadhaar / VID), GSTIN mod-36, Luhn (cards incl. RuPay & Maestro, IMEI), IBAN mod-97
 - **Writes like India writes**: Hinglish (`mera naam … hai`, `ghar ka pata`), 9 Indian scripts, Indic digits
   (`९८७६५४३२१०`), spoken numbers (`nau aath saat…`), disguised emails (`rahul dot sharma at gmail dot com`)
 - **Built for LLM apps**: consistent placeholders, fuzzy `restore()` for model answers, streaming redaction for
   token streams, `redactObject()` for chat payloads
+- **Plugs in**: [OpenAI, Anthropic, Vercel AI SDK, LangChain](#one-line-model-integrations), [pino, winston](#logs),
+  [Express, React](#express-and-react), a [command line](#command-line) and an [MCP server](#mcp-server-for-coding-agents)
 - **Presets** for DPDP Act 2023, KYC, fintech, PCI, healthcare, HR, GDPR, HIPAA, secrets
 - **Drop-in for OpenRedaction**: same `detect()` result shape, same custom-pattern format, same hook name
 
@@ -50,7 +53,35 @@ console.log(redacted);
 // Myself [NAME_1], call [PHONE_IN_1] or pay [UPI_ID_1]. PAN [PAN_1], OTP is [OTP_1]
 ```
 
-## Use with an AI model
+## One-line model integrations
+
+Every request is masked before it leaves your server and every reply is restored, including streams and tool calls.
+
+```js
+// OpenAI (and any API that speaks its format): chat.completions.create, responses.create
+import { withPiilite } from "piilite/openai";
+const client = withPiilite(new OpenAI(), { preset: "dpdp" });
+
+// Anthropic: messages.create, messages.countTokens
+import { withPiilite } from "piilite/anthropic";
+const client = withPiilite(new Anthropic());
+
+// Vercel AI SDK 7
+import { piiliteMiddleware } from "piilite/ai";
+const model = wrapLanguageModel({ model: yourModel, middleware: piiliteMiddleware() });
+
+// LangChain.js: any chat model, also inside chains and after bindTools()
+import { withPiilite } from "piilite/langchain";
+const model = withPiilite(new ChatOpenAI({ model: "..." }));
+```
+
+- Messages, system prompts, tool arguments and tool results are masked. Images, files, tool definitions and metadata
+  are sent as they are.
+- Methods the wrappers do not mask (embeddings, batches, `messages.stream()` ...) throw instead of sending raw text.
+- Reasoning / thinking blocks are signed by the provider, so they are passed through unchanged and show placeholders.
+- With OpenAI's `previous_response_id` or `conversation`, pass one `session: shield.session()` per chat.
+
+## Use with any AI model
 
 ```js
 const { redacted, redactionMap } = shield.detect(userMessage);
@@ -108,8 +139,12 @@ new Piilite({ mode: "mask" }).redact("PAN ABCPS1234K");         // PAN XXXXXX234
 new Piilite({ mode: "mask" }).redact("rahul@gmail.com");        // rXXXX@gmail.com
 new Piilite({ mode: "mask-all", maskChar: "*" }).redact("call 9123456780"); // call **********
 new Piilite({ mode: "remove" }).redact("call 9123456780 now");  // call  now
+new Piilite({ mode: "hash", hashKey: process.env.PII_KEY }).redact("call 9123456780"); // call [PHONE_IN_<16 hex digits>]
 new Piilite({ mode: (m) => `<${m.type}>` }).redact("call 9123456780");     // call <PHONE_IN>
 ```
+
+`hash` gives the same value the same token in every run, so you can still count or join on it. Keep `hashKey` secret:
+anyone who has it can test guesses. In `mask` mode, passwords, keys, OTPs, CVVs and birth dates are hidden completely.
 
 ## Presets
 
@@ -127,7 +162,7 @@ new Piilite({ preset: "dpdp" });   // India's DPDP Act 2023: any data about an i
 | `hr` | UAN, ESIC, contact details, Aadhaar, PAN, bank, IFSC, passport, DOB, DL |
 | `secrets` | API keys, private keys, JWTs, tokens, connection strings, passwords, OTPs, PINs |
 | `gdpr`, `hipaa` | the identifiers those laws name, as far as they apply to text |
-| `strict` | everything, a lower (0.4) confidence cut-off, test-looking numbers too |
+| `strict` | everything, a lower (0.4) confidence cut-off |
 | `precise` | everything, with a higher (0.8) confidence cut-off |
 
 Your own options override the preset: `new Piilite({ preset: "kyc", exclude: ["PINCODE"] })`.
@@ -240,18 +275,67 @@ function ChatInput({ text }) {
 }
 ```
 
+## Logs
+
+```js
+import { piilitePino } from "piilite/pino";          // pino 9+
+const logger = pino(piilitePino({ level: "info" }));
+
+import { piiliteFormat } from "piilite/winston";
+winston.createLogger({ format: winston.format.combine(piiliteFormat(), winston.format.json()) });
+```
+
+## Command line
+
+```bash
+npx piilite scan ./logs                       # file:line:column  TYPE  (values hidden)
+npx piilite scan . --preset secrets --fail    # exit code 1 when something is found, for CI and git hooks
+npx piilite redact chat.txt > clean.txt
+tail -f app.log | npx piilite redact
+```
+
+## MCP server for coding agents
+
+Lets Claude Code, Cursor and other agents work with files that contain personal data without seeing it: they read
+masked text, and answers are written back with the real values filled in.
+
+```bash
+claude mcp add piilite -- npx -y piilite mcp --root ./data
+```
+
+Tools: `read_redacted_file`, `scan_path`, `redact_text`, `write_restored_file`. Only files under `--root` can be used.
+The agent's own file tools still read raw files, so also block those for the folder.
+
+## AI name detection (optional)
+
+Rules cannot know every name. Add a small model that runs on your own machine:
+
+```js
+import { pipeline } from "@huggingface/transformers";
+import { nerRecognizer } from "piilite/ner";
+
+const ner = await pipeline("token-classification", "Xenova/bert-base-multilingual-cased-ner-hrl", { dtype: "q8" });
+const shield = new Piilite({ recognizers: [nerRecognizer(ner)] });
+await shield.redactAsync("Spoke to her, Kshama was upset"); // Spoke to her, [NAME_1] was upset
+```
+
+On the held-out set this raises name recall from 71.6% to 98.6%, at about 15 ms per short text. The model integrations
+use `recognizers` too. `redact()`, `detect()` and the loggers are synchronous and use the rules only.
+
 ## Options and API
 
 ```js
 new Piilite({
   preset: "dpdp",
-  mode: "placeholder",          // "placeholder" | "mask" | "mask-all" | "remove" | (match) => string
+  mode: "placeholder",          // "placeholder" | "mask" | "mask-all" | "remove" | "hash" | (match) => string
   types: ["AADHAAR", "PAN"],    // only these types
   exclude: ["IP_ADDRESS"],      // everything except these
   include: ["LOCATION"],        // also run opt-in types
   allow: ["support@acme.in", /@acme\.in$/], // never redact these values
   minConfidence: 0.5,
-  skipFakeNumbers: true,        // false also masks test numbers like 9876543210 / 9999999999
+  skipFakeNumbers: false,       // true: leave test values like 9876543210 and @example.com unmasked
+  fieldNames: true,             // redactObject(): { password: "..." } is masked because of its name
+  recognizers: [],              // async finders for the *Async methods, e.g. an AI name model
   matchCase: false,             // true: "RAHUL" and "Rahul" get separate placeholders
   propagate: true,              // mask values seen earlier wherever they appear again
   keepCompanyAddresses: false,  // true: leave "Acme Pvt Ltd, Sector 62, Noida" unmasked
@@ -270,7 +354,9 @@ new Piilite({
 | `redact(text)` | redacted string |
 | `scan(text)` | matches only: `[{ type, value, start, end, severity, confidence }]` |
 | `hasPII(text)` | `boolean` |
-| `redactObject(obj, { skipKeys })` | `{ value, redactionMap }` |
+| `redactObject(obj, { skipKeys, redactKeys })` | `{ value, redactionMap }`; strings and long numbers are masked |
+| `restoreObject(obj, map)` | the object with the original values back (as strings) |
+| `detectAsync` / `redactAsync` / `redactObjectAsync` | the same, plus the `recognizers` |
 | `restore(text, map, { fuzzy })` | text with placeholders replaced by the original values (`fuzzy`: `true`, `"brackets"` or `false`) |
 | `detectAll(texts)` / `redactAll(texts)` | several texts with shared placeholders, all scanned first |
 | `session()` | `{ detect, redact, redactAll, redactObject, restore, restoreStream, createRestoreStream, redactionMap }` |
@@ -298,7 +384,7 @@ honest estimate**:
 | False alarms on clean text | **6.7%** | 86.7% |
 | Names | **71.6%** | 64.2% |
 | Addresses | **50.0%** | 0% |
-| Aadhaar, PAN, GSTIN, UPI, bank, IFSC, phone, email, cards, DL, voter ID, passport, vehicle, OTP, DOB, API keys | **100% each** | 0-100% |
+| Aadhaar, PAN, GSTIN, UPI, bank, IFSC, phone, email, cards, DL, voter ID, passport, vehicle, OTP, DOB, API keys | **100% each** (15 to 90 samples per type) | 0-100% |
 
 For reference, the tuned sets score 99.9% (`dataset.json`) and 98.3% (`holdout.json`) recall.
 
@@ -315,14 +401,13 @@ npm run eval:all    # every set + the OpenRedaction noise check
 ## Limitations
 
 - **Names with no clue around them** are still the hardest part ("Spoke to her, Kshama was upset" or a bare
-  unknown name in a sentence). Rules can't catch every name without an AI model. Run a small NER model after
-  piilite if you need that.
+  unknown name in a sentence). Rules can't catch every name without an AI model. Add the
+  [optional AI model](#ai-name-detection-optional) if you need that.
 - **Addresses** without a label, marker or `City PIN` ending are missed, and where an address ends is a guess.
 - **Context-only types** (bank account, passport, UAN, ESIC, OTP, PIN code) need a nearby label.
-- **Synthetic evaluation.** The eval sets are generated, not real user data; real text will have cases they
+- **Synthetic evaluation.** The eval sets are generated from templates, so formats nobody thought of are not in them:
+  0.3.0 scored 100% on OTPs and still missed "482913 is your OTP". Real text will have cases they
   don't. Please send failing examples (with fake data) as issues so they become tests.
-- **Test numbers are skipped on purpose.** Sequences like `9876543210` and `9999999999` are almost always fake, so they
-  are not masked unless you set `skipFakeNumbers: false` or use the `strict` preset.
 - **The `redactionMap` holds the real values.** Keep it on the server and never log it. `mask` mode is not
   anonymisation, it keeps the last digits.
 - **Restore depends on the model** keeping placeholders recognisable; fuzzy matching covers the common rewrites.
@@ -339,7 +424,8 @@ not in the npm package (they need dev-only packages such as Express, React and O
 
 ```bash
 git clone https://github.com/aman5062/Piilite.git && cd Piilite && npm install
-npm test         # 80+ tests, node:test, no runtime dependencies
+npm test         # 125+ tests, node:test, no runtime dependencies
+npm run test:sdk # the integrations against the real SDKs (Node 22)
 npm run build    # CommonJS builds in dist/
 npm run bench
 npm run eval:all

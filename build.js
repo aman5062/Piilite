@@ -7,6 +7,13 @@ const entries = {
   openredaction: "src/openredaction.js",
   express: "src/express.js",
   react: "src/react.js",
+  ai: "src/ai.js",
+  openai: "src/openai.js",
+  anthropic: "src/anthropic.js",
+  langchain: "src/langchain.js",
+  pino: "src/pino.js",
+  winston: "src/winston.js",
+  ner: "src/ner.js",
 };
 
 for (const [name, entry] of Object.entries(entries)) {

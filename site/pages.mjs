@@ -127,7 +127,7 @@ export const pages = [
     path: "",
     title: "piilite: India-first PII detection and masking for JavaScript",
     description:
-      "Detect and mask Aadhaar, PAN, GSTIN, UPI, +91 phones, Indian names and addresses in JavaScript. Zero dependencies, 28 KB, built for LLM apps. Free, MIT.",
+      "Detect and mask Aadhaar, PAN, GSTIN, UPI, +91 phones, Indian names and addresses in JavaScript. Zero dependencies, 35 KB, built for LLM apps. Free, MIT.",
     h1: "India-first PII detection and masking for JavaScript",
     crumb: "Home",
     wide: true,
@@ -230,7 +230,7 @@ import { Piilite, redact, type DetectionResult } from "piilite";
 const { Piilite } = require("piilite");`)}
 
 ${h2("Which masking modes are there?")}
-<p class="answer">piilite has five masking modes: placeholders (default), partial mask, full mask, remove, or your own function.</p>
+<p class="answer">piilite has six masking modes: placeholders (default), partial mask, full mask, remove, keyed hash, or your own function.</p>
 ${table(["Mode", "Input", "Output"], [
   ["<code>placeholder</code> (default)", "call 9123456780", "call [PHONE_IN_1]"],
   ["<code>mask</code>", "call 9123456780", "call XXXXXX6780"],
@@ -276,7 +276,7 @@ ${table(["Option", "Default", "What it does"], [
   ["<code>types</code> / <code>exclude</code> / <code>include</code>", "all", "Choose which types run"],
   ["<code>allow</code>", "[]", "Values never redacted"],
   ["<code>minConfidence</code>", "0.5", "Drop weaker matches; 0.4 catches more, 0.8 is stricter"],
-  ["<code>skipFakeNumbers</code>", "true", "Skip test-looking numbers such as 9876543210; <code>false</code> masks them too"],
+  ["<code>skipFakeNumbers</code>", "false", "<code>true</code> leaves test values such as 9876543210 and @example.com unmasked"],
   ["<code>matchCase</code>", "false", "<code>true</code> gives &ldquo;RAHUL&rdquo; and &ldquo;Rahul&rdquo; separate placeholders"],
   ["<code>propagate</code>", "true", "Mask values seen earlier wherever they appear again, incl. parts of names"],
   ["<code>keepCompanyAddresses</code>", "false", "<code>true</code> leaves addresses after a company name unmasked"],
@@ -363,7 +363,7 @@ ${table(["Written as", "Detected"], [
   ["091234 56780, 011-23456781 (landline)", "Yes"],
   ["९१२३४५६७८० (Devanagari), ৯১২৩৪৫৬৭৮০ (Bengali)", "Yes"],
   ["nine one two three &hellip;, nau ek do teen &hellip;", "Yes"],
-  ["9999999999, 9876543210 (test numbers)", "Skipped by default; masked with <code>skipFakeNumbers: false</code> or the <code>strict</code> preset"],
+  ["9999999999, 9876543210 (test numbers)", "Masked by default; <code>skipFakeNumbers: true</code> leaves them"],
 ])}
 
 ${h2("How do I detect bank account numbers and IFSC codes?")}
@@ -409,6 +409,25 @@ ${code(`new Piilite({ include: ["LOCATION"] }).redact("Based in: Kotputli, Rajas
 
 ${h2("Why redact personal data before calling an LLM?")}
 <p class="answer">Prompts you send to a hosted model leave your servers, may be logged by the provider and can end up in your own logs and traces. Redacting first keeps Aadhaar numbers, phone numbers and names out of all of them, which is what India's DPDP Act and most security reviews expect.</p>
+
+${h2("How do I use piilite with OpenAI, Anthropic, the Vercel AI SDK or LangChain?")}
+<p class="answer">Wrap the client or model once. Every request is masked before it leaves your server and every reply is restored, including streams and tool calls.</p>
+${code(`import { withPiilite } from "piilite/openai";      // or "piilite/anthropic"
+const client = withPiilite(new OpenAI(), { preset: "dpdp" });
+
+import { piiliteMiddleware } from "piilite/ai";    // Vercel AI SDK
+const model = wrapLanguageModel({ model: yourModel, middleware: piiliteMiddleware() });
+
+import { withPiilite } from "piilite/langchain";   // any LangChain.js chat model
+const chat = withPiilite(new ChatOpenAI({ model: "..." }));`)}
+<p>Methods the wrappers do not mask, such as embeddings and batches, throw instead of sending raw text.</p>
+
+${h2("How do I keep PII out of logs, CI and coding agents?")}
+<p class="answer">Use <code>piilite/pino</code> or <code>piilite/winston</code> for application logs, <code>npx piilite scan</code> in CI, and the MCP server so agents read masked files.</p>
+${code(`const logger = pino(piilitePino({ level: "info" }));
+
+npx piilite scan . --preset secrets --fail
+claude mcp add piilite -- npx -y piilite mcp --root ./data`)}
 
 ${h2("How do I redact a prompt and restore the answer?")}
 <p class="answer">Call <code>detect()</code> on the prompt, send <code>redacted</code> to the model, then call <code>restore()</code> on the answer with the <code>redactionMap</code>. Keep the map on your server.</p>
@@ -530,7 +549,7 @@ ${table(["Preset", "Use it for", "Covers"], [
   ["<code>secrets</code>", "Logs, code, support tickets", "API keys, private keys, JWTs, tokens, connection strings, passwords, OTPs, PINs"],
   ["<code>gdpr</code>", "EU personal data", "Contact details, IDs, financial, health and device data, DOB, IBAN, SWIFT, SSN"],
   ["<code>hipaa</code>", "US health data", "Contact details, health IDs, device IDs, DOB, SSN, vehicle number, bank, cards"],
-  ["<code>strict</code>", "Prompts sent to third-party models", "Everything, with a lower confidence cut-off (0.4) and test-looking numbers too"],
+  ["<code>strict</code>", "Prompts sent to third-party models", "Everything, with a lower confidence cut-off (0.4)"],
   ["<code>precise</code>", "Analytics where false alarms are costly", "Everything, with a higher confidence cut-off (0.8)"],
 ])}
 
@@ -637,7 +656,7 @@ ${table(["Feature", "piilite", "OpenRedaction"], [
   ["Indian IDs with checksums (Aadhaar, PAN, GSTIN, UPI &hellip;)", "Yes, 20+ types", "Aadhaar and IFSC"],
   ["Hinglish and Indian scripts", "Yes", "No"],
   ["Patterns for other countries", "Through the bridge (110 types)", "570+ patterns, 50+ countries"],
-  ["Size", "About 28 KB gzipped", "About 500 KB of core code"],
+  ["Size", "About 35 KB gzipped", "About 500 KB of core code"],
   ["Fuzzy restore of placeholders", "Yes", "Exact only"],
   ["Streaming for LLM token streams", "Yes", "Chunked streaming detector"],
   ["PDF, DOCX, OCR, XLSX", "Through the bridge", "Yes"],
