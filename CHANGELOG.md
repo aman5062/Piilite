@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **New:** dates of birth with Hindi month names ("जन्म तिथि: 12 मई 1998"), with common spellings and short forms.
+- **Fixed:** full masking (`mask-all`, and birth dates in `mask` mode) left Hindi vowel signs visible, which could give
+  away the month name.
+
 ## 0.4.1
 
 - **Fixed:** `piilite/openai` and `piilite/anthropic` sent raw text when the client was not the official SDK class (an own

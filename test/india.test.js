@@ -124,6 +124,70 @@ test("date of birth only with a birth label", () => {
   assert.deepEqual(types("DOB 31/02/1998"), []);
 });
 
+test("date of birth with Hindi month names", () => {
+  const months = [
+    "जनवरी", "फरवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर",
+    // other spellings; फ़ as one code point and as फ + nukta
+    "\u095eरवरी", "फ\u093cरवरी", "अप्रेल", "जुलाइ", "जूलाई", "सितम्बर", "अक्तूबर", "अक्टुबर", "नवम्बर", "दिसम्बर",
+    // short forms
+    "जन॰", "फर॰", "\u095eर॰", "फ\u093cर.", "अप्रै॰", "जुल॰", "अग॰", "सित.", "अक्टू॰", "अक्तू॰", "नव॰", "दिस.",
+  ];
+  for (const month of months) {
+    for (const date of [`12 ${month} 1998`, `${month} 12, 1998`]) {
+      assert.deepEqual(values(`जन्म तिथि: ${date} है`, "DATE_OF_BIRTH"), [date]);
+    }
+  }
+  for (const date of ["१२ मई १९९८", "०५ जून २००१", "12-मई-1998", "12/मई/1998", "12 मई, 1998", "12मई1998", "12 मई 98", "12 मई '98", "29 फरवरी 2000"]) {
+    assert.deepEqual(values(`जन्म तिथि: ${date}`, "DATE_OF_BIRTH"), [date]);
+  }
+  for (const label of ["DOB:", "Date of Birth -", "born on", "janm tithi", "मेरा जन्म", "जन्मतिथि", "जन्म तिथी:", "जन्म दिनांक:", "जन्म की तारीख:", "जन्मदिन", "राधा जन्मी"]) {
+    assert.deepEqual(values(`${label} 12 मई 1998 को`, "DATE_OF_BIRTH"), ["12 मई 1998"], label);
+  }
+});
+
+test("Hindi month names: no birth label, other words and impossible dates stay", () => {
+  for (const text of [
+    "बैठक 12 मई 2024 को है",
+    "12 मई 1998",
+    "मई 12, 1998 को बारिश हुई",
+    "जन्माष्टमी 26 अगस्त 2024 को है",
+    "पुनर्जन्म 12 मई 1998",
+    "जन्म प्रमाणपत्र 12 मई 2024 को बना",
+    "जन्म हुआ। मई 12, 2024 को बैठक है",
+    "जन्म तिथि: 12 मईया 1998",
+    "जन्म तिथि: 12 कमई 1998",
+    "जन्म तिथि: कमई 12, 1998",
+    "जन्म तिथि: 12 मई",
+    "जन्म तिथि: 12 मई 19985",
+    "जन्म तिथि: 31 फरवरी 1998",
+    "जन्म तिथि: 32 मई 1998",
+    "जन्म तिथि: 29 फ\u093cरवरी 2001",
+  ]) {
+    assert.deepEqual(values(text, "DATE_OF_BIRTH"), [], text);
+  }
+});
+
+test("Hindi birth dates: every mode, restore and streaming", () => {
+  const text = "नाम: राधा, जन्म तिथि: १२ सितंबर १९९८, शहर पुणे";
+  const only = { types: ["DATE_OF_BIRTH"] };
+  const s = new Piilite(only);
+  const { redacted, redactionMap } = s.detect(text);
+  assert.equal(redacted, "नाम: राधा, जन्म तिथि: [DATE_OF_BIRTH_1], शहर पुणे");
+  assert.equal(s.restore(redacted, redactionMap), text);
+  // vowel signs are hidden too, they would give the month away
+  for (const mode of ["mask", "mask-all"]) {
+    assert.equal(new Piilite({ ...only, mode }).redact(text), "नाम: राधा, जन्म तिथि: XX XXXXXX XXXX, शहर पुणे");
+  }
+  assert.equal(new Piilite({ ...only, mode: "remove" }).redact(text), "नाम: राधा, जन्म तिथि: , शहर पुणे");
+  assert.match(new Piilite({ ...only, mode: "hash", hashKey: "test-key-0123456789" }).redact(text), /\[DATE_OF_BIRTH_[0-9a-f]{16}\]/);
+
+  const long = "आज मौसम अच्छा है। ".repeat(20) + text + " आज मौसम अच्छा है।".repeat(20);
+  const r = s.createStream();
+  const out = [...long].map((ch) => r.push(ch)).join("") + r.end();
+  assert.equal(out, s.redact(long));
+  assert.match(out, /जन्म तिथि: \[DATE_OF_BIRTH_1\],/);
+});
+
 test("PIN codes need a label or a place before them", () => {
   assert.deepEqual(values("pincode 110001", "PINCODE"), ["110001"]);
   assert.deepEqual(values("Patna - 800001", "PINCODE"), ["800001"]);

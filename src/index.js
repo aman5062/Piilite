@@ -69,7 +69,7 @@ function escapeRe(s) {
 
 function mask(value, type, opts) {
   const ch = opts.maskChar;
-  if (opts.mode === "mask-all" || FULLY_MASKED.test(type)) return value.replace(/[\p{L}\p{N}]/gu, ch);
+  if (opts.mode === "mask-all" || FULLY_MASKED.test(type)) return value.replace(/[\p{L}\p{M}\p{N}]/gu, ch);
   if (type === "EMAIL" && value.includes("@")) {
     const [user, domain] = value.split("@");
     return user[0] + ch.repeat(Math.max(1, user.length - 1)) + "@" + domain;
