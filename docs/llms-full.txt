@@ -18,7 +18,7 @@ calls, no dependencies. An optional bridge adds [OpenRedaction](https://github.c
 pattern library and document processors on top.
 
 - **35 KB gzipped**, zero dependencies, ESM + CommonJS, Node 18+, Bun, Deno, browsers
-- **Fast**: about 1.5 ms for a 1 KB message, 37 ms worst case on 20 KB of hostile input (ReDoS-tested)
+- **Fast**: about 1.5 ms for a 1 KB message, under 0.1 s worst case on 20 KB of hostile input (ReDoS-tested)
 - **Real checksums**: Verhoeff (Aadhaar / VID), GSTIN mod-36, Luhn (cards incl. RuPay & Maestro, IMEI), IBAN mod-97
 - **Writes like India writes**: Hinglish (`mera naam … hai`, `ghar ka pata`), 9 Indian scripts, Indic digits
   (`९८७६५४३२१०`), spoken numbers (`nau aath saat…`), disguised emails (`rahul dot sharma at gmail dot com`)
