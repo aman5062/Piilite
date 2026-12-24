@@ -47,6 +47,7 @@ const NAV = [
   ["playground/", "Playground"],
   ["openredaction/", "vs OpenRedaction"],
   ["accuracy/", "Accuracy"],
+  ["articles/", "Articles"],
   ["faq/", "FAQ"],
 ];
 
@@ -56,7 +57,7 @@ const GITHUB = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0
 function header(page, root) {
   const items = NAV.map(
     ([slug, label]) =>
-      `<li><a href="${root}${slug}"${slug === page.path ? ' aria-current="page"' : ""}>${label}</a></li>`
+      `<li><a href="${root}${slug}"${slug === (page.parent?.path ?? page.path) ? ' aria-current="page"' : ""}>${label}</a></li>`
   ).join("");
   return `<header class="site-header"><div class="bar">
 <a class="brand" href="${root}" aria-label="piilite home">${LOGO}<span>piilite</span></a>
@@ -69,7 +70,7 @@ function footer(root, version) {
   return `<footer class="site-footer"><div class="inner">
 <div><h2>piilite ${esc(version)}</h2><p>India-first PII detection and masking for JavaScript. MIT licensed.</p><p>Built by <a href="${AUTHOR.url}" rel="author">${AUTHOR.name}</a>.</p></div>
 <div><h2>Docs</h2><ul><li><a href="${root}guide/">Guide</a></li><li><a href="${root}india-pii/">Indian PII types</a></li><li><a href="${root}llm/">LLM apps</a></li><li><a href="${root}presets/">Presets</a></li></ul></div>
-<div><h2>Learn</h2><ul><li><a href="${root}playground/">Playground</a></li><li><a href="${root}accuracy/">Accuracy</a></li><li><a href="${root}openredaction/">vs OpenRedaction</a></li><li><a href="${root}faq/">FAQ</a></li></ul></div>
+<div><h2>Learn</h2><ul><li><a href="${root}playground/">Playground</a></li><li><a href="${root}articles/">Articles</a></li><li><a href="${root}accuracy/">Accuracy</a></li><li><a href="${root}openredaction/">vs OpenRedaction</a></li><li><a href="${root}faq/">FAQ</a></li></ul></div>
 <div><h2>Project</h2><ul><li><a href="${REPO}" rel="noopener">GitHub</a></li><li><a href="${NPM}" rel="noopener">npm</a></li><li><a href="${REPO}/issues" rel="noopener">Report an issue</a></li><li><a href="${root}llms.txt">llms.txt</a></li></ul></div>
 </div></footer>`;
 }
@@ -84,7 +85,7 @@ function toc(body) {
 
 function breadcrumbs(page, root) {
   if (!page.path) return "";
-  return `<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="${root}">piilite</a></li><li aria-current="page">${esc(page.crumb)}</li></ol></nav>`;
+  return `<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="${root}">piilite</a></li>${page.parent ? `<li><a href="${root}${page.parent.path}">${esc(page.parent.crumb)}</a></li>` : ""}<li aria-current="page">${esc(page.crumb)}</li></ol></nav>`;
 }
 
 export function structuredData(page, ctx) {
@@ -138,7 +139,7 @@ export function structuredData(page, ctx) {
     isPartOf: { "@id": `${SITE}#website` },
     about: { "@id": `${SITE}#software` },
     author: { "@id": `${SITE}#author` },
-    datePublished: PUBLISHED,
+    datePublished: page.published ?? PUBLISHED,
     dateModified: ctx.today,
     image: `${SITE}assets/og.png`,
   };
@@ -149,7 +150,8 @@ export function structuredData(page, ctx) {
       "@id": `${url}#breadcrumb`,
       itemListElement: [
         { "@type": "ListItem", position: 1, name: "piilite", item: SITE },
-        { "@type": "ListItem", position: 2, name: page.crumb, item: url },
+        ...(page.parent ? [{ "@type": "ListItem", position: 2, name: page.parent.crumb, item: SITE + page.parent.path }] : []),
+        { "@type": "ListItem", position: page.parent ? 3 : 2, name: page.crumb, item: url },
       ],
     });
   }

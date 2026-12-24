@@ -176,7 +176,11 @@ export function mapStream(stream, map) {
  * @param {string[]} open resources that send no user text
  */
 export function guardClient(client, name, methods, open) {
-  const isResource = (v) => v && typeof v === "object" && "_client" in v;
+  const paths = Object.keys(methods);
+  // The SDKs mark their resources with `_client`. Look-alike clients (own wrappers, mocks) do not, so an object that
+  // holds a supported method, or has a create(), is guarded too: raw text must never pass because of the client's shape.
+  const isResource = (v, full) =>
+    v && typeof v === "object" && ("_client" in v || typeof v.create === "function" || paths.some((p) => p.startsWith(`${full}.`)));
   const refuse = (path) => () => {
     throw new Error(
       `piilite: ${name}.${path}() is not masked by this wrapper, so it was not sent. Supported: ${Object.keys(methods).join(", ")}. Use the original client if the text has no personal data.`
@@ -190,7 +194,7 @@ export function guardClient(client, name, methods, open) {
         const full = path ? `${path}.${prop}` : prop;
         if (methods[full]) return (...args) => methods[full](v.bind(t), args);
         if (open.includes(full)) return v;
-        if (isResource(v)) return wrap(v, full);
+        if (isResource(v, full)) return wrap(v, full);
         if (typeof v !== "function") return v;
         if (!path && prop === "withOptions") return (...args) => wrap(v.apply(t, args), "");
         return refuse(full);

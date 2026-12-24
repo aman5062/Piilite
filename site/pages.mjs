@@ -429,6 +429,21 @@ ${code(`const logger = pino(piilitePino({ level: "info" }));
 npx piilite scan . --preset secrets --fail
 claude mcp add piilite -- npx -y piilite mcp --root ./data`)}
 
+${h2("How do I check pull requests for Aadhaar numbers and API keys?")}
+<p class="answer">Add the piilite GitHub Action. It checks only the lines a pull request adds, runs on your own runner and never prints the values it finds.</p>
+${code(`name: PII check
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  piilite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aman5062/Piilite@action-v1`, "yaml")}
+<p>See the <a href="${REPO}#github-action">README</a> for its options.</p>
+
 ${h2("How do I redact a prompt and restore the answer?")}
 <p class="answer">Call <code>detect()</code> on the prompt, send <code>redacted</code> to the model, then call <code>restore()</code> on the answer with the <code>redactionMap</code>. Keep the map on your server.</p>
 ${code(`import { Piilite } from "piilite";

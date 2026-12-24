@@ -57,14 +57,14 @@ img, svg { max-width: 100%; height: auto; }
 .brand svg { width: 26px; height: 26px; }
 .nav { margin-left: auto; }
 .nav ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; }
-.nav a { display: block; padding: 6px 10px; border-radius: 8px; color: var(--text-soft); text-decoration: none; font-size: 15px; }
+.nav a { display: block; white-space: nowrap; padding: 6px 9px; border-radius: 8px; color: var(--text-soft); text-decoration: none; font-size: 15px; }
 .nav a:hover, .nav a[aria-current="page"] { color: var(--text); background: var(--bg-soft); }
 .nav-toggle { display: none; }
 .gh { color: var(--text-soft); display: flex; }
 .gh svg { width: 22px; height: 22px; fill: currentColor; }
 
 .nav-mobile { display: none; position: relative; }
-@media (max-width: 900px) {
+@media (max-width: 1060px) {
   .nav-desktop { display: none !important; }
   .nav-mobile { display: block; }
   .nav-toggle { display: block; list-style: none; cursor: pointer; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 15px; }
@@ -180,3 +180,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .demo-grid label, .demo-grid .label { font-size: 14px; color: var(--text-soft); font-weight: 600; }
 .demo-grid textarea, .demo-grid output { min-height: 170px; flex: 1; }
 @media (max-width: 760px) { .demo-grid { grid-template-columns: 1fr; } }
+
+.articles { list-style: none; margin: 0; padding: 0; }
+.articles li { padding: 20px 0; border-top: 1px solid var(--border); }
+.articles h2 { margin: 0 0 6px; font-size: 21px; }
+.articles p { margin: 0; color: var(--text-soft); }

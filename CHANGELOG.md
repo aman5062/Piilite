@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed:** `piilite/openai` and `piilite/anthropic` sent raw text when the client was not the official SDK class (an own
+  wrapper or a mock object). Such clients are masked too, and their unsupported methods throw. The official SDKs were
+  not affected.
+- **New:** GitHub Action that checks pull requests for Aadhaar, PAN, UPI IDs, card numbers and API keys.
+
 ## 0.4.0
 
 **Fixed: values that were missed or mixed up**

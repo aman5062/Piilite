@@ -296,6 +296,31 @@ npx piilite redact chat.txt > clean.txt
 tail -f app.log | npx piilite redact
 ```
 
+## GitHub Action
+
+Checks the lines a pull request adds for Aadhaar, PAN, GSTIN, UPI IDs, card and account numbers, API keys and more.
+It runs on your own runner, uploads nothing and never prints the values it finds.
+
+```yaml
+# .github/workflows/pii.yml
+name: PII check
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  piilite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aman5062/Piilite@action-v1
+```
+
+Options (`with:`): `types` or `preset` to choose what to look for, `paths`, `ignore` (globs such as `test/** **/*.csv`),
+`scan-all: true` for the whole repository, `fail: false` to only warn. Obvious test numbers are skipped. For a line that
+is fine, add `piilite-ignore` in a comment on it. Phone numbers, emails, names and passwords are off by default because
+source code is full of look-alikes.
+
 ## MCP server for coding agents
 
 Lets Claude Code, Cursor and other agents work with files that contain personal data without seeing it: they read

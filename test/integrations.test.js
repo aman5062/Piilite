@@ -47,3 +47,21 @@ test("react hooks render", () => {
   const html = renderToString(createElement(Box, { text: "call 9123456780" }));
   assert.equal(html, "<p>true|call [PHONE_IN_1]|call XXXXXX6780</p>");
 });
+
+test("model wrappers mask clients that are not the official SDK class", async () => {
+  const { withPiilite: openai } = await import("../src/openai.js");
+  const { withPiilite: anthropic } = await import("../src/anthropic.js");
+  const sent = [];
+  const text = "I am Rahul Sharma, call 9123456780";
+  const o = openai({
+    chat: { completions: { create: async (r) => (sent.push(r), { choices: [{ index: 0, message: { role: "assistant", content: "Hi [NAME_1]" } }] }) } },
+    embeddings: { create: async (r) => sent.push(r) },
+  });
+  const a = anthropic({ messages: { create: async (r) => (sent.push(r), { content: [{ type: "text", text: "Hi [NAME_1]" }] }) } });
+  const messages = [{ role: "user", content: text }];
+  assert.equal((await o.chat.completions.create({ model: "m", messages })).choices[0].message.content, "Hi Rahul Sharma");
+  assert.equal((await a.messages.create({ model: "m", max_tokens: 9, messages })).content[0].text, "Hi Rahul Sharma");
+  assert.throws(() => o.embeddings.create({ input: text }), /not masked/);
+  assert.equal(sent.length, 2);
+  assert.ok(!/Rahul|9123456780/.test(JSON.stringify(sent)));
+});

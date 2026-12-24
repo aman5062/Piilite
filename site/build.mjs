@@ -5,7 +5,13 @@ import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
 import { Piilite, redact, aadhaar, pan, gstin, PII_TYPES } from "../src/index.js";
 import { render, SITE, REPO, NPM, esc } from "./layout.mjs";
-import { pages, ACCURACY } from "./pages.mjs";
+import { pages as docs, ACCURACY } from "./pages.mjs";
+import { articles, articleIndex, CHECKSUM } from "./articles.mjs";
+
+const pages = [...docs, articleIndex, ...articles];
+const maskAadhaar = new Function(`${CHECKSUM}; return maskAadhaar;`)();
+const onlyAadhaar = new Piilite({ types: ["AADHAAR"], mode: "mask" });
+const REFUND = "I am Rahul Sharma, my refund is stuck. Call me on 9123456780.";
 
 const OUT = new URL("../docs/", import.meta.url);
 const ASSETS = new URL("./assets/", import.meta.url);
@@ -38,6 +44,17 @@ const EXAMPLES = [
   [() => redact("Address: Flat no 302, Sai Krupa Apartment, MG Road, Pune - 411001. Phone 9123456780"), "Address: [ADDRESS_1]. Phone [PHONE_IN_1]"],
   [() => new Piilite({ include: ["LOCATION"] }).redact("Based in: Kotputli, Rajasthan"), "Based in: [LOCATION_1]"],
   [() => new Piilite().restore("Hi [NAME 1], calling [phone_in_1]", { "[NAME_1]": "Rahul Sharma", "[PHONE_IN_1]": "9123456780" }), "Hi Rahul Sharma, calling 9123456780"],
+  // articles
+  [() => maskAadhaar("Aadhaar: 4918 3726 5017, 491837265017, 4918-3726-5017"), "Aadhaar: XXXX XXXX 5017, XXXX XXXX 5017, XXXX XXXX 5017"],
+  [() => maskAadhaar("4918.3726.5017 ४९१८ ३७२६ ५०१७ 4918 3726 5018"), "4918.3726.5017 ४९१८ ३७२६ ५०१७ 4918 3726 5018"],
+  [() => maskAadhaar("UTR 4918 3726 5017"), "UTR XXXX XXXX 5017"],
+  [() => onlyAadhaar.redact("UTR 4918 3726 5017"), "UTR 4918 3726 5017"],
+  [() => onlyAadhaar.redact("Aadhaar: 4918 3726 5017"), "Aadhaar: XXXX XXXX 5017"],
+  [() => onlyAadhaar.scan("आधार ४९१८ ३७२६ ५०१७").length + onlyAadhaar.scan("Aadhaar 4918.3726.5017").length + onlyAadhaar.scan("Aadhaar 4918 3726 5018").length, 3],
+  [() => JSON.stringify(onlyAadhaar.redactObject({ name: "Priya", aadhaar: "491837265017", note: "verified 4918-3726-5017" }).value),
+    '{"name":"Priya","aadhaar":"XXXXXXXX5017","note":"verified XXXXXXXX5017"}'],
+  [() => new Piilite().redact(REFUND), "I am [NAME_1], my refund is stuck. Call me on [PHONE_IN_1]."],
+  [() => new Piilite().restore("Hi [NAME_1], we will call [PHONE_IN_1] today.", new Piilite().detect(REFUND).redactionMap), "Hi Rahul Sharma, we will call 9123456780 today."],
 ];
 let failed = 0;
 for (const [fn, expected] of EXAMPLES) {
@@ -155,6 +172,10 @@ Key facts:
 - [Presets](${SITE}presets/): DPDP, KYC, fintech, PCI, healthcare, HR, GDPR, HIPAA
 - [Accuracy](${SITE}accuracy/): benchmark method and per-type results
 - [FAQ](${SITE}faq/): common questions
+
+## Articles
+
+${articles.map((a) => `- [${a.h1}](${SITE}${a.path}): ${a.summary}`).join("\n")}
 
 ## Comparisons
 

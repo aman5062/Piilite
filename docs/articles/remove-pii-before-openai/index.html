@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to remove PII before calling the OpenAI API in Node.js</title>
+<meta name="description" content="Replace names, phone numbers and IDs with placeholders before a prompt leaves your server, then put the real values back in the answer. With Node.js code.">
+<link rel="canonical" href="https://aman5062.github.io/Piilite/articles/remove-pii-before-openai/">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="author" content="Aman kumar keshri">
+<meta name="keywords" content="remove pii before openai, redact pii openai nodejs, anonymize prompt chatgpt api, mask personal data llm">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="piilite">
+<meta property="og:title" content="How to remove PII before calling the OpenAI API in Node.js">
+<meta property="og:description" content="Replace names, phone numbers and IDs with placeholders before a prompt leaves your server, then put the real values back in the answer. With Node.js code.">
+<meta property="og:url" content="https://aman5062.github.io/Piilite/articles/remove-pii-before-openai/">
+<meta property="og:image" content="https://aman5062.github.io/Piilite/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="piilite: India-first PII detection and masking for JavaScript">
+<meta property="og:locale" content="en_IN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="How to remove PII before calling the OpenAI API in Node.js">
+<meta name="twitter:description" content="Replace names, phone numbers and IDs with placeholders before a prompt leaves your server, then put the real values back in the answer. With Node.js code.">
+<meta name="twitter:image" content="https://aman5062.github.io/Piilite/assets/og.png">
+<meta name="theme-color" content="#0f766e" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://aman5062.github.io/Piilite/#website","url":"https://aman5062.github.io/Piilite/","name":"piilite","description":"Lightweight, zero-dependency, India-first PII detection and masking for JavaScript.","inLanguage":"en","publisher":{"@id":"https://aman5062.github.io/Piilite/#author"}},{"@type":"Person","@id":"https://aman5062.github.io/Piilite/#author","name":"Aman kumar keshri","url":"https://github.com/aman5062"},{"@type":"SoftwareApplication","@id":"https://aman5062.github.io/Piilite/#software","name":"piilite","description":"Lightweight, zero-dependency, India-first PII detection and masking for JavaScript.","applicationCategory":"DeveloperApplication","applicationSubCategory":"PII detection and data masking library","operatingSystem":"Cross-platform: Node.js 18+, browsers, Bun, Deno","softwareVersion":"0.4.0","url":"https://aman5062.github.io/Piilite/","downloadUrl":"https://www.npmjs.com/package/piilite","installUrl":"https://www.npmjs.com/package/piilite","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@id":"https://aman5062.github.io/Piilite/#author"},"featureList":["Aadhaar detection with Verhoeff checksum","PAN and GSTIN validation","UPI ID, bank account and IFSC detection","Indian mobile and landline numbers in every format","Indian names and addresses, Hinglish and 10 Indian languages","OTP, password and API key redaction","Placeholder, mask and remove modes","Restore original values in LLM answers","Streaming redaction for LLM token streams","DPDP Act 2023, KYC, GDPR, HIPAA and PCI presets","OpenAI, Anthropic, Vercel AI SDK and LangChain integrations","pino and winston log redaction","Command line scanner and MCP server","Express middleware and React hooks","Optional OpenRedaction bridge for 110 global ID types"],"keywords":"pii detection, pii redaction, data masking, aadhaar, pan, gstin, upi, dpdp act, javascript, typescript, npm, llm privacy, india, openredaction alternative","softwareRequirements":"Node.js 18 or later, or any modern browser","fileSize":"34.4 KB (gzipped)"},{"@type":"SoftwareSourceCode","@id":"https://aman5062.github.io/Piilite/#source","name":"piilite","codeRepository":"https://github.com/aman5062/Piilite","programmingLanguage":["JavaScript","TypeScript"],"runtimePlatform":"Node.js","license":"https://opensource.org/licenses/MIT","author":{"@id":"https://aman5062.github.io/Piilite/#author"},"targetProduct":{"@id":"https://aman5062.github.io/Piilite/#software"}},{"@type":"BreadcrumbList","@id":"https://aman5062.github.io/Piilite/articles/remove-pii-before-openai/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"piilite","item":"https://aman5062.github.io/Piilite/"},{"@type":"ListItem","position":2,"name":"Articles","item":"https://aman5062.github.io/Piilite/articles/"},{"@type":"ListItem","position":3,"name":"Remove PII before OpenAI","item":"https://aman5062.github.io/Piilite/articles/remove-pii-before-openai/"}]},{"@type":"TechArticle","@id":"https://aman5062.github.io/Piilite/articles/remove-pii-before-openai/#page","url":"https://aman5062.github.io/Piilite/articles/remove-pii-before-openai/","name":"How to remove PII before calling the OpenAI API in Node.js","headline":"How to remove PII before calling OpenAI","description":"Replace names, phone numbers and IDs with placeholders before a prompt leaves your server, then put the real values back in the answer. With Node.js code.","inLanguage":"en","isPartOf":{"@id":"https://aman5062.github.io/Piilite/#website"},"about":{"@id":"https://aman5062.github.io/Piilite/#software"},"author":{"@id":"https://aman5062.github.io/Piilite/#author"},"datePublished":"2026-12-24","dateModified":"2026-12-24","image":"https://aman5062.github.io/Piilite/assets/og.png","breadcrumb":{"@id":"https://aman5062.github.io/Piilite/articles/remove-pii-before-openai/#breadcrumb"}}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><div class="bar">
+<a class="brand" href="../../" aria-label="piilite home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0f766e"/><path d="M32 12 16 18v12c0 11 7 19 16 22 9-3 16-11 16-22V18z" fill="#fff"/><rect x="22" y="29" width="20" height="6" rx="3" fill="#0f766e"/></svg><span>piilite</span></a>
+<nav class="nav" aria-label="Main"><ul class="nav-desktop"><li><a href="../../">Home</a></li><li><a href="../../guide/">Guide</a></li><li><a href="../../india-pii/">Indian PII</a></li><li><a href="../../llm/">LLM apps</a></li><li><a href="../../presets/">Presets</a></li><li><a href="../../playground/">Playground</a></li><li><a href="../../openredaction/">vs OpenRedaction</a></li><li><a href="../../accuracy/">Accuracy</a></li><li><a href="../../articles/" aria-current="page">Articles</a></li><li><a href="../../faq/">FAQ</a></li></ul><details class="nav-mobile"><summary class="nav-toggle">Menu</summary><ul><li><a href="../../">Home</a></li><li><a href="../../guide/">Guide</a></li><li><a href="../../india-pii/">Indian PII</a></li><li><a href="../../llm/">LLM apps</a></li><li><a href="../../presets/">Presets</a></li><li><a href="../../playground/">Playground</a></li><li><a href="../../openredaction/">vs OpenRedaction</a></li><li><a href="../../accuracy/">Accuracy</a></li><li><a href="../../articles/" aria-current="page">Articles</a></li><li><a href="../../faq/">FAQ</a></li></ul></details></nav>
+<a class="gh" href="https://github.com/aman5062/Piilite" aria-label="piilite on GitHub" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+</div></header>
+<main id="main">
+<div class="page"><article><nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../../">piilite</a></li><li><a href="../../articles/">Articles</a></li><li aria-current="page">Remove PII before OpenAI</li></ol></nav>
+<h1>How to remove PII before calling OpenAI</h1>
+<p class="lead">Replace personal data with placeholders such as <code>[NAME_1]</code>, send that text to the model, then swap the real values back into the answer. The model can still do its job, and the real values stay on your server.</p>
+
+<h2 id="what-the-model-sees"><a class="anchor" href="#what-the-model-sees">What the model sees</a></h2>
+<div class="table"><table><thead><tr><th scope="col">Step</th><th scope="col">Text</th></tr></thead><tbody><tr><td>User writes</td><td>I am Rahul Sharma, my refund is stuck. Call me on 9123456780.</td></tr><tr><td>Model receives</td><td>I am [NAME_1], my refund is stuck. Call me on [PHONE_IN_1].</td></tr><tr><td>Model answers</td><td>Hi [NAME_1], we will call [PHONE_IN_1] today.</td></tr><tr><td>User reads</td><td>Hi Rahul Sharma, we will call 9123456780 today.</td></tr></tbody></table></div>
+<p>Numbered placeholders work better than <code>XXXX</code>. The model can tell two people apart, and you can reverse them.</p>
+
+<h2 id="the-short-way-wrap-the-client"><a class="anchor" href="#the-short-way-wrap-the-client">The short way: wrap the client</a></h2>
+<p>These examples use <a href="../../">piilite</a>, an open-source library we build. It runs inside your app and makes no network calls of its own.</p>
+<div class="code"><span class="lang">bash</span><pre><code>npm install piilite openai</code></pre></div>
+<div class="code"><span class="lang">js</span><pre><code>import OpenAI from &quot;openai&quot;;
+import { withPiilite } from &quot;piilite/openai&quot;;
+
+const client = withPiilite(new OpenAI());
+
+const res = await client.chat.completions.create({
+  model: process.env.OPENAI_MODEL,
+  messages: [{ role: &quot;user&quot;, content: &quot;I am Rahul Sharma, my refund is stuck. Call me on 9123456780.&quot; }],
+});
+
+console.log(res.choices[0].message.content); <span class="c-com">// real values are back</span></code></pre></div>
+<p>Streaming, tool calls and the Responses API work the same way. Calls it cannot mask, such as embeddings, throw an error instead of sending raw text.</p>
+
+<h2 id="the-manual-way-any-model"><a class="anchor" href="#the-manual-way-any-model">The manual way: any model</a></h2>
+<div class="code"><span class="lang">js</span><pre><code>import { Piilite } from &quot;piilite&quot;;
+const shield = new Piilite();
+
+const { redacted, redactionMap } = shield.detect(userMessage);
+const answer = await callYourModel(redacted);
+const reply = shield.restore(answer, redactionMap);</code></pre></div>
+<p>Keep <code>redactionMap</code> on the server. It holds the real values, so do not log it or send it with the prompt.</p>
+
+<h2 id="chat-history-and-rag"><a class="anchor" href="#chat-history-and-rag">Chat history and RAG</a></h2>
+<p>If each message is masked separately, <code>[NAME_1]</code> can mean Rahul in one and Priya in the next. A session shares one set of placeholders:</p>
+<div class="code"><span class="lang">js</span><pre><code>const session = shield.session();
+const [question, ...passages] = session.redactAll([userQuestion, ...documents]);
+
+const answer = await callYourModel(question, passages);
+const reply = session.restore(answer);</code></pre></div>
+
+<h2 id="places-people-forget"><a class="anchor" href="#places-people-forget">Places people forget</a></h2>
+<ul>
+<li><strong>Your logs and traces.</strong> Many tools store the full prompt. Mask before the logger, not only before the API.</li>
+<li><strong>Embeddings.</strong> The text you index goes to a provider too.</li>
+<li><strong>Tool results.</strong> A tool that reads your database can put a customer's record straight into the next request.</li>
+<li><strong>Images and PDFs.</strong> Text tools like piilite do not see inside them.</li>
+</ul>
+
+<h2 id="what-this-does-not-solve"><a class="anchor" href="#what-this-does-not-solve">What this does not solve</a></h2>
+<p>No detector finds everything. On <a href="../../accuracy/">our own test set</a>, piilite's rules found every ID number, but about 72% of names and 50% of addresses. Unusual names with no clue around them are the hard case. Treat masking as one layer: also send the model only the fields it needs, and check your provider's data retention settings.</p>
+<p>Details can also identify someone without a name. &ldquo;The only dentist in our village&rdquo; has nothing to mask.</p>
+<p>See the <a href="../../llm/">LLM guide</a> for Anthropic, the Vercel AI SDK, LangChain and streaming.</p>
+<p class="updated">Last updated <time datetime="2026-12-24">24 December 2026</time> · piilite 0.4.0</p></article><nav class="toc" aria-label="On this page"><p>On this page</p><ol><li><a href="#what-the-model-sees">What the model sees</a></li><li><a href="#the-short-way-wrap-the-client">The short way: wrap the client</a></li><li><a href="#the-manual-way-any-model">The manual way: any model</a></li><li><a href="#chat-history-and-rag">Chat history and RAG</a></li><li><a href="#places-people-forget">Places people forget</a></li><li><a href="#what-this-does-not-solve">What this does not solve</a></li></ol></nav></div>
+</main>
+<footer class="site-footer"><div class="inner">
+<div><h2>piilite 0.4.0</h2><p>India-first PII detection and masking for JavaScript. MIT licensed.</p><p>Built by <a href="https://github.com/aman5062" rel="author">Aman kumar keshri</a>.</p></div>
+<div><h2>Docs</h2><ul><li><a href="../../guide/">Guide</a></li><li><a href="../../india-pii/">Indian PII types</a></li><li><a href="../../llm/">LLM apps</a></li><li><a href="../../presets/">Presets</a></li></ul></div>
+<div><h2>Learn</h2><ul><li><a href="../../playground/">Playground</a></li><li><a href="../../articles/">Articles</a></li><li><a href="../../accuracy/">Accuracy</a></li><li><a href="../../openredaction/">vs OpenRedaction</a></li><li><a href="../../faq/">FAQ</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="https://github.com/aman5062/Piilite" rel="noopener">GitHub</a></li><li><a href="https://www.npmjs.com/package/piilite" rel="noopener">npm</a></li><li><a href="https://github.com/aman5062/Piilite/issues" rel="noopener">Report an issue</a></li><li><a href="../../llms.txt">llms.txt</a></li></ul></div>
+</div></footer>
+<script src="../../assets/site.js" defer></script>
+
+</body>
+</html>

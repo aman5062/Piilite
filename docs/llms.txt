@@ -18,6 +18,12 @@ Key facts:
 - [Accuracy](https://aman5062.github.io/Piilite/accuracy/): benchmark method and per-type results
 - [FAQ](https://aman5062.github.io/Piilite/faq/): common questions
 
+## Articles
+
+- [How to mask Aadhaar numbers in Node.js](https://aman5062.github.io/Piilite/articles/mask-aadhaar-nodejs/): A function you can copy, the checksum that makes it reliable, and how to cover logs and JSON.
+- [How to remove PII before calling OpenAI](https://aman5062.github.io/Piilite/articles/remove-pii-before-openai/): Swap personal data for placeholders, send the prompt, and restore the real values in the answer.
+- [DPDP checklist for developers](https://aman5062.github.io/Piilite/articles/dpdp-checklist-for-developers/): The DPDP Rules turned into engineering tasks, with the rule number and date for each.
+
 ## Comparisons
 
 - [piilite vs OpenRedaction](https://aman5062.github.io/Piilite/openredaction/): accuracy, features, migration and the optional bridge

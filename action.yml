@@ -1,0 +1,34 @@
+name: piilite PII check
+description: Find Aadhaar, PAN, UPI IDs, card numbers and API keys in pull requests. Runs on your runner, nothing is uploaded.
+author: aman5062
+branding:
+  icon: shield
+  color: green
+inputs:
+  paths:
+    description: Files or folders to check, separated by spaces or new lines
+    default: "."
+  types:
+    description: PII types to look for, separated by commas (see `npx piilite types`). The default leaves out types that are common in source code.
+    default: ""
+  preset:
+    description: Use a piilite preset (dpdp, kyc, fintech, secrets ...) instead of the default types
+    default: ""
+  ignore:
+    description: Glob patterns of files to skip, separated by spaces or new lines, for example "test/** **/*.csv"
+    default: ""
+  scan-all:
+    description: Set to true to check every file. By default a pull request is checked for the lines it adds.
+    default: "false"
+  fail:
+    description: Set to false to only show warnings and keep the check green
+    default: "true"
+  token:
+    description: Used only to read the list of changed lines
+    default: ${{ github.token }}
+outputs:
+  count:
+    description: How many matches were found
+runs:
+  using: node24
+  main: action/main.js

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to mask Aadhaar numbers in Node.js (with working code)</title>
+<meta name="description" content="Mask Aadhaar numbers in JavaScript text, JSON and logs. Copy a dependency-free function with the Verhoeff checksum, and see where a regex alone goes wrong.">
+<link rel="canonical" href="https://aman5062.github.io/Piilite/articles/mask-aadhaar-nodejs/">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="author" content="Aman kumar keshri">
+<meta name="keywords" content="mask aadhaar nodejs, aadhaar masking javascript, aadhaar regex, verhoeff algorithm javascript, aadhaar validation">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="piilite">
+<meta property="og:title" content="How to mask Aadhaar numbers in Node.js (with working code)">
+<meta property="og:description" content="Mask Aadhaar numbers in JavaScript text, JSON and logs. Copy a dependency-free function with the Verhoeff checksum, and see where a regex alone goes wrong.">
+<meta property="og:url" content="https://aman5062.github.io/Piilite/articles/mask-aadhaar-nodejs/">
+<meta property="og:image" content="https://aman5062.github.io/Piilite/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="piilite: India-first PII detection and masking for JavaScript">
+<meta property="og:locale" content="en_IN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="How to mask Aadhaar numbers in Node.js (with working code)">
+<meta name="twitter:description" content="Mask Aadhaar numbers in JavaScript text, JSON and logs. Copy a dependency-free function with the Verhoeff checksum, and see where a regex alone goes wrong.">
+<meta name="twitter:image" content="https://aman5062.github.io/Piilite/assets/og.png">
+<meta name="theme-color" content="#0f766e" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://aman5062.github.io/Piilite/#website","url":"https://aman5062.github.io/Piilite/","name":"piilite","description":"Lightweight, zero-dependency, India-first PII detection and masking for JavaScript.","inLanguage":"en","publisher":{"@id":"https://aman5062.github.io/Piilite/#author"}},{"@type":"Person","@id":"https://aman5062.github.io/Piilite/#author","name":"Aman kumar keshri","url":"https://github.com/aman5062"},{"@type":"SoftwareApplication","@id":"https://aman5062.github.io/Piilite/#software","name":"piilite","description":"Lightweight, zero-dependency, India-first PII detection and masking for JavaScript.","applicationCategory":"DeveloperApplication","applicationSubCategory":"PII detection and data masking library","operatingSystem":"Cross-platform: Node.js 18+, browsers, Bun, Deno","softwareVersion":"0.4.0","url":"https://aman5062.github.io/Piilite/","downloadUrl":"https://www.npmjs.com/package/piilite","installUrl":"https://www.npmjs.com/package/piilite","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@id":"https://aman5062.github.io/Piilite/#author"},"featureList":["Aadhaar detection with Verhoeff checksum","PAN and GSTIN validation","UPI ID, bank account and IFSC detection","Indian mobile and landline numbers in every format","Indian names and addresses, Hinglish and 10 Indian languages","OTP, password and API key redaction","Placeholder, mask and remove modes","Restore original values in LLM answers","Streaming redaction for LLM token streams","DPDP Act 2023, KYC, GDPR, HIPAA and PCI presets","OpenAI, Anthropic, Vercel AI SDK and LangChain integrations","pino and winston log redaction","Command line scanner and MCP server","Express middleware and React hooks","Optional OpenRedaction bridge for 110 global ID types"],"keywords":"pii detection, pii redaction, data masking, aadhaar, pan, gstin, upi, dpdp act, javascript, typescript, npm, llm privacy, india, openredaction alternative","softwareRequirements":"Node.js 18 or later, or any modern browser","fileSize":"34.4 KB (gzipped)"},{"@type":"SoftwareSourceCode","@id":"https://aman5062.github.io/Piilite/#source","name":"piilite","codeRepository":"https://github.com/aman5062/Piilite","programmingLanguage":["JavaScript","TypeScript"],"runtimePlatform":"Node.js","license":"https://opensource.org/licenses/MIT","author":{"@id":"https://aman5062.github.io/Piilite/#author"},"targetProduct":{"@id":"https://aman5062.github.io/Piilite/#software"}},{"@type":"BreadcrumbList","@id":"https://aman5062.github.io/Piilite/articles/mask-aadhaar-nodejs/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"piilite","item":"https://aman5062.github.io/Piilite/"},{"@type":"ListItem","position":2,"name":"Articles","item":"https://aman5062.github.io/Piilite/articles/"},{"@type":"ListItem","position":3,"name":"Mask Aadhaar in Node.js","item":"https://aman5062.github.io/Piilite/articles/mask-aadhaar-nodejs/"}]},{"@type":"TechArticle","@id":"https://aman5062.github.io/Piilite/articles/mask-aadhaar-nodejs/#page","url":"https://aman5062.github.io/Piilite/articles/mask-aadhaar-nodejs/","name":"How to mask Aadhaar numbers in Node.js (with working code)","headline":"How to mask Aadhaar numbers in Node.js","description":"Mask Aadhaar numbers in JavaScript text, JSON and logs. Copy a dependency-free function with the Verhoeff checksum, and see where a regex alone goes wrong.","inLanguage":"en","isPartOf":{"@id":"https://aman5062.github.io/Piilite/#website"},"about":{"@id":"https://aman5062.github.io/Piilite/#software"},"author":{"@id":"https://aman5062.github.io/Piilite/#author"},"datePublished":"2026-12-24","dateModified":"2026-12-24","image":"https://aman5062.github.io/Piilite/assets/og.png","breadcrumb":{"@id":"https://aman5062.github.io/Piilite/articles/mask-aadhaar-nodejs/#breadcrumb"}}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><div class="bar">
+<a class="brand" href="../../" aria-label="piilite home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0f766e"/><path d="M32 12 16 18v12c0 11 7 19 16 22 9-3 16-11 16-22V18z" fill="#fff"/><rect x="22" y="29" width="20" height="6" rx="3" fill="#0f766e"/></svg><span>piilite</span></a>
+<nav class="nav" aria-label="Main"><ul class="nav-desktop"><li><a href="../../">Home</a></li><li><a href="../../guide/">Guide</a></li><li><a href="../../india-pii/">Indian PII</a></li><li><a href="../../llm/">LLM apps</a></li><li><a href="../../presets/">Presets</a></li><li><a href="../../playground/">Playground</a></li><li><a href="../../openredaction/">vs OpenRedaction</a></li><li><a href="../../accuracy/">Accuracy</a></li><li><a href="../../articles/" aria-current="page">Articles</a></li><li><a href="../../faq/">FAQ</a></li></ul><details class="nav-mobile"><summary class="nav-toggle">Menu</summary><ul><li><a href="../../">Home</a></li><li><a href="../../guide/">Guide</a></li><li><a href="../../india-pii/">Indian PII</a></li><li><a href="../../llm/">LLM apps</a></li><li><a href="../../presets/">Presets</a></li><li><a href="../../playground/">Playground</a></li><li><a href="../../openredaction/">vs OpenRedaction</a></li><li><a href="../../accuracy/">Accuracy</a></li><li><a href="../../articles/" aria-current="page">Articles</a></li><li><a href="../../faq/">FAQ</a></li></ul></details></nav>
+<a class="gh" href="https://github.com/aman5062/Piilite" aria-label="piilite on GitHub" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+</div></header>
+<main id="main">
+<div class="page"><article><nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../../">piilite</a></li><li><a href="../../articles/">Articles</a></li><li aria-current="page">Mask Aadhaar in Node.js</li></ol></nav>
+<h1>How to mask Aadhaar numbers in Node.js</h1>
+<p class="lead">To mask an Aadhaar number, find 12 digits that start with 2 to 9, confirm the last digit with the Verhoeff checksum, and keep only the last four. Here is code for that, and the cases it misses.</p>
+
+<h2 id="a-function-you-can-copy"><a class="anchor" href="#a-function-you-can-copy">A function you can copy</a></h2>
+<p>This has no dependencies. It handles <code>491837265017</code>, <code>4918 3726 5017</code> and <code>4918-3726-5017</code>. The number is made up, but its checksum is valid.</p>
+<div class="code"><span class="lang">js</span><pre><code>const D = [
+  [0,1,2,3,4,5,6,7,8,9], [1,2,3,4,0,6,7,8,9,5], [2,3,4,0,1,7,8,9,5,6], [3,4,0,1,2,8,9,5,6,7], [4,0,1,2,3,9,5,6,7,8],
+  [5,9,8,7,6,0,4,3,2,1], [6,5,9,8,7,1,0,4,3,2], [7,6,5,9,8,2,1,0,4,3], [8,7,6,5,9,3,2,1,0,4], [9,8,7,6,5,4,3,2,1,0],
+];
+const P = [
+  [0,1,2,3,4,5,6,7,8,9], [1,5,7,6,2,8,3,0,9,4], [5,8,0,3,7,9,6,1,4,2], [8,9,1,6,0,4,3,5,2,7],
+  [9,4,5,3,1,2,6,8,7,0], [4,2,8,6,5,7,3,9,0,1], [2,7,9,3,8,0,6,4,1,5], [7,0,4,6,9,1,3,2,5,8],
+];
+
+const isAadhaar = (s) =&gt;
+  /^[2-9]\d{11}$/.test(s) &amp;&amp; [...s].reverse().reduce((c, n, i) =&gt; D[c][P[i % 8][n]], 0) === 0;
+
+const maskAadhaar = (text) =&gt;
+  text.replace(/(?&lt;!\d)[2-9]\d{3}([ -]?)\d{4}\1\d{4}(?!\d)/g, (match) =&gt; {
+    const digits = match.replace(/\D/g, &quot;&quot;);
+    return isAadhaar(digits) ? `XXXX XXXX ${digits.slice(-4)}` : match;
+  });
+
+maskAadhaar(&quot;Aadhaar: 4918 3726 5017&quot;);
+<span class="c-com">// Aadhaar: XXXX XXXX 5017</span></code></pre></div>
+
+<h2 id="why-a-regex-alone-is-not-enough"><a class="anchor" href="#why-a-regex-alone-is-not-enough">Why a regex alone is not enough</a></h2>
+<p>Many other numbers have 12 digits: bank references, order numbers, some tracking codes. <code>/\d{12}/</code> masks all of them, and your support team loses the reference they were looking for.</p>
+<p>The last digit of an Aadhaar number is a checksum, calculated with the Verhoeff algorithm from the other eleven. Checking it removes about nine out of ten random 12-digit numbers. <strong>One in ten still passes by chance</strong>, so for free text you also need to look at the words nearby, such as &ldquo;UTR&rdquo; or &ldquo;order&rdquo;.</p>
+
+<h2 id="what-this-function-misses"><a class="anchor" href="#what-this-function-misses">What this function misses</a></h2>
+<div class="table"><table><thead><tr><th scope="col">Text</th><th scope="col">Why it is missed</th></tr></thead><tbody><tr><td><code>4918.3726.5017</code></td><td>Dots between the groups</td></tr><tr><td><code>४९१८ ३७२६ ५०१७</code></td><td>Hindi digits: <code>\d</code> in JavaScript only matches 0 to 9</td></tr><tr><td><code>UTR 4918 3726 5017</code></td><td>Masked although the label says it is a bank reference</td></tr><tr><td>Aadhaar with one wrong digit</td><td>The checksum fails, but a typo still reveals most of the number</td></tr></tbody></table></div>
+
+<h2 id="using-a-library-instead"><a class="anchor" href="#using-a-library-instead">Using a library instead</a></h2>
+<p><a href="../../">piilite</a> is an open-source library we build that handles these cases, along with PAN, UPI IDs, phone numbers and names.</p>
+<div class="code"><span class="lang">bash</span><pre><code>npm install piilite</code></pre></div>
+<div class="code"><span class="lang">js</span><pre><code>import { Piilite } from &quot;piilite&quot;;
+
+const shield = new Piilite({ types: [&quot;AADHAAR&quot;], mode: &quot;mask&quot; });
+
+shield.redact(&quot;Aadhaar: 4918 3726 5017&quot;);  <span class="c-com">// Aadhaar: XXXX XXXX 5017</span>
+shield.redact(&quot;आधार ४९१८ ३७२६ ५०१७&quot;);      <span class="c-com">// the Aadhaar number is masked here too</span></code></pre></div>
+
+<h2 id="masking-json-and-api-responses"><a class="anchor" href="#masking-json-and-api-responses">Masking JSON and API responses</a></h2>
+<p><code>redactObject()</code> goes through every field, including free text such as notes:</p>
+<div class="code"><span class="lang">js</span><pre><code>const { value } = shield.redactObject({
+  name: &quot;Priya&quot;,
+  aadhaar: &quot;491837265017&quot;,
+  note: &quot;verified 4918-3726-5017&quot;,
+});
+<span class="c-com">// { name: &quot;Priya&quot;, aadhaar: &quot;XXXXXXXX5017&quot;, note: &quot;verified XXXXXXXX5017&quot; }</span></code></pre></div>
+<p>The result also has a <code>redactionMap</code> with the original values. Do not log it or send it to the browser.</p>
+
+<h2 id="keeping-aadhaar-out-of-logs"><a class="anchor" href="#keeping-aadhaar-out-of-logs">Keeping Aadhaar out of logs</a></h2>
+<p>Logs are where these numbers usually end up by accident. Mask them in the logger, so nobody has to remember:</p>
+<div class="code"><span class="lang">js</span><pre><code>import pino from &quot;pino&quot;;
+import { piilitePino } from &quot;piilite/pino&quot;;
+
+const logger = pino(piilitePino({ level: &quot;info&quot; }));</code></pre></div>
+
+<h2 id="before-you-ship"><a class="anchor" href="#before-you-ship">Before you ship</a></h2>
+<ul>
+<li>Mask on the server. If the browser gets the full number and hides it with CSS, it is not masked.</li>
+<li>Do not use a plain hash as a mask. There are few enough 12-digit numbers to try them all, so use a keyed hash (HMAC).</li>
+<li>Ask whether you need the number at all. Data you never stored cannot leak.</li>
+<li>Test with made-up numbers, never a real person's.</li>
+</ul>
+<p>You can try your own examples in the <a href="../../playground/">playground</a>. It runs in your browser and sends nothing.</p>
+<p class="updated">Last updated <time datetime="2026-12-24">24 December 2026</time> · piilite 0.4.0</p></article><nav class="toc" aria-label="On this page"><p>On this page</p><ol><li><a href="#a-function-you-can-copy">A function you can copy</a></li><li><a href="#why-a-regex-alone-is-not-enough">Why a regex alone is not enough</a></li><li><a href="#what-this-function-misses">What this function misses</a></li><li><a href="#using-a-library-instead">Using a library instead</a></li><li><a href="#masking-json-and-api-responses">Masking JSON and API responses</a></li><li><a href="#keeping-aadhaar-out-of-logs">Keeping Aadhaar out of logs</a></li><li><a href="#before-you-ship">Before you ship</a></li></ol></nav></div>
+</main>
+<footer class="site-footer"><div class="inner">
+<div><h2>piilite 0.4.0</h2><p>India-first PII detection and masking for JavaScript. MIT licensed.</p><p>Built by <a href="https://github.com/aman5062" rel="author">Aman kumar keshri</a>.</p></div>
+<div><h2>Docs</h2><ul><li><a href="../../guide/">Guide</a></li><li><a href="../../india-pii/">Indian PII types</a></li><li><a href="../../llm/">LLM apps</a></li><li><a href="../../presets/">Presets</a></li></ul></div>
+<div><h2>Learn</h2><ul><li><a href="../../playground/">Playground</a></li><li><a href="../../articles/">Articles</a></li><li><a href="../../accuracy/">Accuracy</a></li><li><a href="../../openredaction/">vs OpenRedaction</a></li><li><a href="../../faq/">FAQ</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="https://github.com/aman5062/Piilite" rel="noopener">GitHub</a></li><li><a href="https://www.npmjs.com/package/piilite" rel="noopener">npm</a></li><li><a href="https://github.com/aman5062/Piilite/issues" rel="noopener">Report an issue</a></li><li><a href="../../llms.txt">llms.txt</a></li></ul></div>
+</div></footer>
+<script src="../../assets/site.js" defer></script>
+
+</body>
+</html>

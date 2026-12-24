@@ -33,3 +33,21 @@ jobs:
       - run: npm run eval
       - name: dist/ is up to date
         run: npm run build && git diff --exit-code dist
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clean files pass
+        uses: ./
+        with:
+          paths: action bin
+          scan-all: true
+      - run: mkdir planted && echo "Aadhaar 4918 3726 5017" > planted/a.txt
+      - name: A planted number is found
+        id: planted
+        continue-on-error: true
+        uses: ./
+        with:
+          paths: planted
+          scan-all: true
+      - run: test "${{ steps.planted.outcome }}" = failure && test "${{ steps.planted.outputs.count }}" = 1

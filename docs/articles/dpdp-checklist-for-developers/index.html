@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DPDP checklist for developers: what to build before May 2027</title>
+<meta name="description" content="India&#39;s DPDP Rules, 2025 turned into developer tasks: consent, masking, access logs, breach alerts, deletion and AI tools, with the rule number for each.">
+<link rel="canonical" href="https://aman5062.github.io/Piilite/articles/dpdp-checklist-for-developers/">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="author" content="Aman kumar keshri">
+<meta name="keywords" content="dpdp checklist developers, dpdp rules 2025, dpdp act compliance checklist, dpdp rule 6 masking, dpdp may 2027">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="piilite">
+<meta property="og:title" content="DPDP checklist for developers: what to build before May 2027">
+<meta property="og:description" content="India&#39;s DPDP Rules, 2025 turned into developer tasks: consent, masking, access logs, breach alerts, deletion and AI tools, with the rule number for each.">
+<meta property="og:url" content="https://aman5062.github.io/Piilite/articles/dpdp-checklist-for-developers/">
+<meta property="og:image" content="https://aman5062.github.io/Piilite/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="piilite: India-first PII detection and masking for JavaScript">
+<meta property="og:locale" content="en_IN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="DPDP checklist for developers: what to build before May 2027">
+<meta name="twitter:description" content="India&#39;s DPDP Rules, 2025 turned into developer tasks: consent, masking, access logs, breach alerts, deletion and AI tools, with the rule number for each.">
+<meta name="twitter:image" content="https://aman5062.github.io/Piilite/assets/og.png">
+<meta name="theme-color" content="#0f766e" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+<link rel="sitemap" type="application/xml" href="../../sitemap.xml">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://aman5062.github.io/Piilite/#website","url":"https://aman5062.github.io/Piilite/","name":"piilite","description":"Lightweight, zero-dependency, India-first PII detection and masking for JavaScript.","inLanguage":"en","publisher":{"@id":"https://aman5062.github.io/Piilite/#author"}},{"@type":"Person","@id":"https://aman5062.github.io/Piilite/#author","name":"Aman kumar keshri","url":"https://github.com/aman5062"},{"@type":"SoftwareApplication","@id":"https://aman5062.github.io/Piilite/#software","name":"piilite","description":"Lightweight, zero-dependency, India-first PII detection and masking for JavaScript.","applicationCategory":"DeveloperApplication","applicationSubCategory":"PII detection and data masking library","operatingSystem":"Cross-platform: Node.js 18+, browsers, Bun, Deno","softwareVersion":"0.4.0","url":"https://aman5062.github.io/Piilite/","downloadUrl":"https://www.npmjs.com/package/piilite","installUrl":"https://www.npmjs.com/package/piilite","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@id":"https://aman5062.github.io/Piilite/#author"},"featureList":["Aadhaar detection with Verhoeff checksum","PAN and GSTIN validation","UPI ID, bank account and IFSC detection","Indian mobile and landline numbers in every format","Indian names and addresses, Hinglish and 10 Indian languages","OTP, password and API key redaction","Placeholder, mask and remove modes","Restore original values in LLM answers","Streaming redaction for LLM token streams","DPDP Act 2023, KYC, GDPR, HIPAA and PCI presets","OpenAI, Anthropic, Vercel AI SDK and LangChain integrations","pino and winston log redaction","Command line scanner and MCP server","Express middleware and React hooks","Optional OpenRedaction bridge for 110 global ID types"],"keywords":"pii detection, pii redaction, data masking, aadhaar, pan, gstin, upi, dpdp act, javascript, typescript, npm, llm privacy, india, openredaction alternative","softwareRequirements":"Node.js 18 or later, or any modern browser","fileSize":"34.4 KB (gzipped)"},{"@type":"SoftwareSourceCode","@id":"https://aman5062.github.io/Piilite/#source","name":"piilite","codeRepository":"https://github.com/aman5062/Piilite","programmingLanguage":["JavaScript","TypeScript"],"runtimePlatform":"Node.js","license":"https://opensource.org/licenses/MIT","author":{"@id":"https://aman5062.github.io/Piilite/#author"},"targetProduct":{"@id":"https://aman5062.github.io/Piilite/#software"}},{"@type":"BreadcrumbList","@id":"https://aman5062.github.io/Piilite/articles/dpdp-checklist-for-developers/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"piilite","item":"https://aman5062.github.io/Piilite/"},{"@type":"ListItem","position":2,"name":"Articles","item":"https://aman5062.github.io/Piilite/articles/"},{"@type":"ListItem","position":3,"name":"DPDP checklist","item":"https://aman5062.github.io/Piilite/articles/dpdp-checklist-for-developers/"}]},{"@type":"TechArticle","@id":"https://aman5062.github.io/Piilite/articles/dpdp-checklist-for-developers/#page","url":"https://aman5062.github.io/Piilite/articles/dpdp-checklist-for-developers/","name":"DPDP checklist for developers: what to build before May 2027","headline":"DPDP checklist for developers","description":"India's DPDP Rules, 2025 turned into developer tasks: consent, masking, access logs, breach alerts, deletion and AI tools, with the rule number for each.","inLanguage":"en","isPartOf":{"@id":"https://aman5062.github.io/Piilite/#website"},"about":{"@id":"https://aman5062.github.io/Piilite/#software"},"author":{"@id":"https://aman5062.github.io/Piilite/#author"},"datePublished":"2026-12-24","dateModified":"2026-12-24","image":"https://aman5062.github.io/Piilite/assets/og.png","breadcrumb":{"@id":"https://aman5062.github.io/Piilite/articles/dpdp-checklist-for-developers/#breadcrumb"}}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><div class="bar">
+<a class="brand" href="../../" aria-label="piilite home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0f766e"/><path d="M32 12 16 18v12c0 11 7 19 16 22 9-3 16-11 16-22V18z" fill="#fff"/><rect x="22" y="29" width="20" height="6" rx="3" fill="#0f766e"/></svg><span>piilite</span></a>
+<nav class="nav" aria-label="Main"><ul class="nav-desktop"><li><a href="../../">Home</a></li><li><a href="../../guide/">Guide</a></li><li><a href="../../india-pii/">Indian PII</a></li><li><a href="../../llm/">LLM apps</a></li><li><a href="../../presets/">Presets</a></li><li><a href="../../playground/">Playground</a></li><li><a href="../../openredaction/">vs OpenRedaction</a></li><li><a href="../../accuracy/">Accuracy</a></li><li><a href="../../articles/" aria-current="page">Articles</a></li><li><a href="../../faq/">FAQ</a></li></ul><details class="nav-mobile"><summary class="nav-toggle">Menu</summary><ul><li><a href="../../">Home</a></li><li><a href="../../guide/">Guide</a></li><li><a href="../../india-pii/">Indian PII</a></li><li><a href="../../llm/">LLM apps</a></li><li><a href="../../presets/">Presets</a></li><li><a href="../../playground/">Playground</a></li><li><a href="../../openredaction/">vs OpenRedaction</a></li><li><a href="../../accuracy/">Accuracy</a></li><li><a href="../../articles/" aria-current="page">Articles</a></li><li><a href="../../faq/">FAQ</a></li></ul></details></nav>
+<a class="gh" href="https://github.com/aman5062/Piilite" aria-label="piilite on GitHub" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+</div></header>
+<main id="main">
+<div class="page"><article><nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../../">piilite</a></li><li><a href="../../articles/">Articles</a></li><li aria-current="page">DPDP checklist</li></ol></nav>
+<h1>DPDP checklist for developers</h1>
+<p class="lead">Most duties under India's data protection rules start in mid-May 2027. This page turns the ones that need code into tasks, with the rule number so you can check each one.</p>
+<p><strong>This is a developer's reading of the rules, not legal advice.</strong> Exemptions and other laws may apply to you, so confirm your plan with a lawyer. The source is the <a href="https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf" rel="noopener">official text of the DPDP Rules, 2025</a>.</p>
+
+<h2 id="the-dates"><a class="anchor" href="#the-dates">The dates</a></h2>
+<p>The rules are in the Gazette dated 13 November 2025, and rule 1 brings them in over three stages:</p>
+<div class="table"><table><thead><tr><th scope="col">When</th><th scope="col">What starts</th></tr></thead><tbody><tr><td>On publication, November 2025</td><td>Definitions and the Data Protection Board (rules 1, 2, 17 to 21)</td></tr><tr><td>One year later, November 2026</td><td>Registration of consent managers (rule 4)</td></tr><tr><td>Eighteen months later, mid-May 2027</td><td>Notices, security, breach reporting, deletion and user rights (rules 3, 5 to 16, 22, 23)</td></tr></tbody></table></div>
+<p>Penalties can reach ₹250 crore for failing to keep reasonable security safeguards, and ₹200 crore for not reporting a breach (<a href="https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf" rel="noopener">government explainer, PDF</a>).</p>
+
+<h2 id="1-know-what-you-store"><a class="anchor" href="#1-know-what-you-store">1. Know what you store</a></h2>
+<ul>
+<li>List every table, bucket, log and third-party tool that holds personal data.</li>
+<li>Write down why you need each field. Drop the ones with no answer.</li>
+<li>Search the places nobody planned: log files, CSV exports, test fixtures and support chats.</li>
+</ul>
+
+<h2 id="2-ask-for-consent-properly-rule-3"><a class="anchor" href="#2-ask-for-consent-properly-rule-3">2. Ask for consent properly (rule 3)</a></h2>
+<ul>
+<li>Show a notice that makes sense on its own, in plain language, with an itemised list of the data and the purpose.</li>
+<li>Make withdrawing consent about as easy as giving it. One tap to agree means no email to leave.</li>
+<li>Store which version of the notice each user accepted, and when. The rule does not spell this out, but you will need it to show what they agreed to.</li>
+</ul>
+
+<h2 id="3-protect-the-data-rule-6"><a class="anchor" href="#3-protect-the-data-rule-6">3. Protect the data (rule 6)</a></h2>
+<p>Rule 6 sets minimum safeguards. It names encryption, obfuscation, masking and virtual tokens as examples.</p>
+<ul>
+<li>Encrypt personal data, and mask it on screens and in exports where the full value is not needed.</li>
+<li>Limit who and what can read it, including internal admin panels.</li>
+<li>Log access to personal data and review those logs, so you can spot misuse.</li>
+<li>Keep backups you have actually restored once.</li>
+<li>Put security duties in your contracts with vendors who process data for you.</li>
+</ul>
+
+<h2 id="4-keep-the-right-logs-for-a-year-rules-6-and-8"><a class="anchor" href="#4-keep-the-right-logs-for-a-year-rules-6-and-8">4. Keep the right logs for a year (rules 6 and 8)</a></h2>
+<p>You must keep access logs for one year. Rule 8 also sets a one-year minimum for the personal data and processing logs themselves, even if the user deletes their account, unless another law says otherwise.</p>
+<ul>
+<li>Set log retention to at least one year, then delete. Many log tools default to far less.</li>
+<li>Record <em>who accessed which record</em>, not the record's contents. A user ID is enough; an Aadhaar number in the log is a new problem.</li>
+</ul>
+
+<h2 id="5-be-ready-for-a-breach-rule-7"><a class="anchor" href="#5-be-ready-for-a-breach-rule-7">5. Be ready for a breach (rule 7)</a></h2>
+<ul>
+<li>Tell affected users and the Board <strong>without delay</strong>.</li>
+<li>Send the Board the detailed report <strong>within 72 hours</strong> of becoming aware.</li>
+<li>Build the query now that answers &ldquo;which users were affected?&rdquo;, and draft the message in plain words.</li>
+</ul>
+
+<h2 id="6-delete-data-and-let-users-ask-rules-8-9-and-14"><a class="anchor" href="#6-delete-data-and-let-users-ask-rules-8-9-and-14">6. Delete data, and let users ask (rules 8, 9 and 14)</a></h2>
+<ul>
+<li>Build deletion that also reaches search indexes, caches, analytics and vendors, and that respects the one-year minimum above.</li>
+<li>Certain large platforms must also delete the data of inactive users after a set period, with at least 48 hours' warning. Check the Third Schedule to see if you are one.</li>
+<li>Give users a way to see, correct and erase their data, and answer complaints within 90 days.</li>
+<li>Publish a contact for privacy questions on your site or app.</li>
+</ul>
+
+<h2 id="7-check-for-children-rule-10"><a class="anchor" href="#7-check-for-children-rule-10">7. Check for children (rule 10)</a></h2>
+<p>A child is anyone under 18. You need a parent's verifiable consent before processing a child's data, with some exemptions listed in the rules. If students or gamers use your product, plan this early.</p>
+
+<h2 id="8-look-at-your-ai-features"><a class="anchor" href="#8-look-at-your-ai-features">8. Look at your AI features</a></h2>
+<ul>
+<li>A prompt sent to a hosted model is personal data leaving your system. List every place your code calls one.</li>
+<li>Send only the fields the model needs, and <a href="../remove-pii-before-openai/">mask the rest first</a>.</li>
+<li>Check what your provider stores and for how long.</li>
+</ul>
+
+<h2 id="where-a-masking-library-helps-and-where-it-does-not"><a class="anchor" href="#where-a-masking-library-helps-and-where-it-does-not">Where a masking library helps, and where it does not</a></h2>
+<p>We build <a href="../../">piilite</a>, a free library that finds and masks Indian personal data. It helps with parts of steps 1, 3, 4 and 8:</p>
+<div class="code"><span class="lang">bash</span><pre><code>npx piilite scan ./logs --preset dpdp          <span class="c-com"># find personal data in files</span>
+npx piilite scan . --preset secrets --fail     <span class="c-com"># stop a build that contains keys</span></code></pre></div>
+<p>It does not handle consent, breach reporting, deletion or children's data, and it misses some names and addresses. No library makes you compliant.</p>
+
+<h2 id="if-you-only-have-one-week"><a class="anchor" href="#if-you-only-have-one-week">If you only have one week</a></h2>
+<ol>
+<li>Scan your logs and exports for personal data, and stop it at the logger.</li>
+<li>Set access log retention to one year.</li>
+<li>Remove admin access people no longer need.</li>
+<li>Write the breach message and decide who sends it.</li>
+</ol>
+<p>Found a mistake on this page? <a href="https://github.com/aman5062/Piilite/issues">Tell us</a> and we will correct it.</p>
+<p class="updated">Last updated <time datetime="2026-12-24">24 December 2026</time> · piilite 0.4.0</p></article><nav class="toc" aria-label="On this page"><p>On this page</p><ol><li><a href="#the-dates">The dates</a></li><li><a href="#1-know-what-you-store">1. Know what you store</a></li><li><a href="#2-ask-for-consent-properly-rule-3">2. Ask for consent properly (rule 3)</a></li><li><a href="#3-protect-the-data-rule-6">3. Protect the data (rule 6)</a></li><li><a href="#4-keep-the-right-logs-for-a-year-rules-6-and-8">4. Keep the right logs for a year (rules 6 and 8)</a></li><li><a href="#5-be-ready-for-a-breach-rule-7">5. Be ready for a breach (rule 7)</a></li><li><a href="#6-delete-data-and-let-users-ask-rules-8-9-and-14">6. Delete data, and let users ask (rules 8, 9 and 14)</a></li><li><a href="#7-check-for-children-rule-10">7. Check for children (rule 10)</a></li><li><a href="#8-look-at-your-ai-features">8. Look at your AI features</a></li><li><a href="#where-a-masking-library-helps-and-where-it-does-not">Where a masking library helps, and where it does not</a></li><li><a href="#if-you-only-have-one-week">If you only have one week</a></li></ol></nav></div>
+</main>
+<footer class="site-footer"><div class="inner">
+<div><h2>piilite 0.4.0</h2><p>India-first PII detection and masking for JavaScript. MIT licensed.</p><p>Built by <a href="https://github.com/aman5062" rel="author">Aman kumar keshri</a>.</p></div>
+<div><h2>Docs</h2><ul><li><a href="../../guide/">Guide</a></li><li><a href="../../india-pii/">Indian PII types</a></li><li><a href="../../llm/">LLM apps</a></li><li><a href="../../presets/">Presets</a></li></ul></div>
+<div><h2>Learn</h2><ul><li><a href="../../playground/">Playground</a></li><li><a href="../../articles/">Articles</a></li><li><a href="../../accuracy/">Accuracy</a></li><li><a href="../../openredaction/">vs OpenRedaction</a></li><li><a href="../../faq/">FAQ</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a href="https://github.com/aman5062/Piilite" rel="noopener">GitHub</a></li><li><a href="https://www.npmjs.com/package/piilite" rel="noopener">npm</a></li><li><a href="https://github.com/aman5062/Piilite/issues" rel="noopener">Report an issue</a></li><li><a href="../../llms.txt">llms.txt</a></li></ul></div>
+</div></footer>
+<script src="../../assets/site.js" defer></script>
+
+</body>
+</html>
