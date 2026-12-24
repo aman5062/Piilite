@@ -191,7 +191,7 @@ Your own options override the preset: `new Piilite({ preset: "kyc", exclude: ["P
 | `RATION_CARD`, `UAN`, `ESIC` | `UAN 100123456789` | label |
 | `ABHA`, `ABHA_ADDRESS` | `91-1234-5678-9012`, `rahul@abdm` | ABDM health IDs |
 | `OTP`, `PIN_SECRET` | `OTP is 482913`, `UPI PIN 4821` | label |
-| `DATE_OF_BIRTH` | `DOB 12/05/1998`, `janm tithi …` | date after a birth label, validated calendar date |
+| `DATE_OF_BIRTH` | `DOB 12/05/1998`, `janm tithi …`, `जन्म तिथि: 12 मई 1998` | date after a birth label, validated calendar date |
 | `PINCODE` | `pincode 110001`, `Patna - 800001` | label, or after one of 200+ Indian cities / states |
 | `LOCATION` *(opt-in)* | `Based in: Kotputli, Rajasthan`, `Hometown: …` | profile labels and "Town, State" pairs; off by default because a city alone rarely identifies anyone and search / matching often needs it. Turn on with `include: ["LOCATION"]` |
 | `NAME` | see below | rules + a 1,700-name dictionary |

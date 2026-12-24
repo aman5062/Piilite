@@ -91,6 +91,9 @@ test("no catastrophic backtracking on hostile input", () => {
     ("-" + "1".repeat(5)).repeat(3000),
     "A".repeat(10000) + "1".repeat(10000),
     "dot at ".repeat(4000) + "com",
+    "जन्म ".repeat(4000),
+    "जन्म तिथि: 12 सितंबर ".repeat(1500),
+    "जन्म तिथि: 1" + " ".repeat(20000) + "मई",
   ];
   for (const h of hostile) {
     const t0 = performance.now();

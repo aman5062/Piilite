@@ -55,6 +55,22 @@ const INSTITUTION = /\b(?:university|college|school|institute|academy|vidyalaya|
 
 const MONTHS = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
 
+const BIRTH_LABEL = "\\bdob\\b|\\bd\\.o\\.b\\.?|date\\s+of\\s+birth|birth\\s*date|\\bborn(?:\\s+on)?|janm(?:\\s*tithi|\\s*din)?";
+
+// Hindi month names in calendar order, with common spellings and short forms.
+// फ़ can be one code point (U+095E) or फ plus a nukta (U+093C).
+const HINDI_MONTHS = [
+  "जन(?:वरी)?", "(?:फ\u093c?|\u095e)र(?:वरी)?", "मार्च", "अप्र[ैे]ल?", "मई", "जून", "ज[ुू]ल(?:ा[ईइ])?", "अग(?:स्त)?",
+  "सित(?:ंबर|म्बर)?", "अक्[टत][ूु](?:बर)?", "नव(?:ंबर|म्बर)?", "दिस(?:ंबर|म्बर)?",
+];
+const HINDI_MONTH = `(?:${HINDI_MONTHS.join("|")})[.॰]?`;
+// \b only knows Latin letters, so word edges in Hindi text are checked against the
+// Devanagari letters and vowel signs (not the danda "।" or the abbreviation sign "॰")
+const DEVANAGARI = "[\u0900-\u0963\u0971-\u097f\u200c\u200d]";
+// "जन्म", "जन्मतिथि", "जन्म दिनांक", "जन्मी", but not जन्माष्टमी (a festival), पुनर्जन्म or
+// जन्म प्रमाण पत्र (a certificate, usually followed by its issue date)
+const HINDI_BIRTH_LABEL = `(?<!${DEVANAGARI})जन्म(?!\\s*प्रमाण)(?:\\s*(?:तिथ[िी]|दिनांक|दिवस|दिन|तारीख)|[ाेी])?(?!${DEVANAGARI})`;
+
 const noState = (value) => {
   const code = value.slice(0, 2).toUpperCase();
   return STATE_SET.has(code) ? code : null;
@@ -390,7 +406,7 @@ export const indiaPatterns = [
   {
     type: "DATE_OF_BIRTH",
     regex: new RegExp(
-      `(?:\\bdob\\b|\\bd\\.o\\.b\\.?|date\\s+of\\s+birth|birth\\s*date|\\bborn(?:\\s+on)?|janm(?:\\s*tithi|\\s*din)?|जन्म(?:\\s*तिथि)?)` +
+      `(?:${BIRTH_LABEL}|जन्म(?:\\s*तिथि)?)` +
         `[^0-9A-Za-z\\n]{0,12}?(?:is\\s+|hai\\s+)?` +
         `(\\d{1,2}[\\/.\\-]\\d{1,2}[\\/.\\-](?:19|20)?\\d{2}|(?:19|20)\\d{2}-\\d{2}-\\d{2}|\\d{1,2}(?:st|nd|rd|th)?[\\s-]+(?:${MONTHS})[a-z]*[,'’]?[\\s-]*['’]?(?:19|20)?\\d{2}|(?:${MONTHS})[a-z]*\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+(?:19|20)\\d{2})(?!\\d)`,
       "gid"
@@ -402,6 +418,24 @@ export const indiaPatterns = [
       const iso = val.match(/^(\d{4})-(\d{2})-(\d{2})$/);
       if (iso) return v.validDate(iso[3], iso[2], iso[1]);
       return true;
+    },
+    priority: 75,
+    severity: "high",
+  },
+  {
+    // Hindi month names: "जन्म तिथि: 12 मई 1998", "जन्म: मई 12, 1998"
+    type: "DATE_OF_BIRTH",
+    regex: new RegExp(
+      `(?:${BIRTH_LABEL}|${HINDI_BIRTH_LABEL})[^0-9A-Za-z\\n।]{0,12}?(?:is\\s+|hai\\s+)?` +
+        `(\\d{1,2}[\\s.,\\/-]{0,3}${HINDI_MONTH}[\\s.,\\/-]{0,3}['’]?(?:19|20)?\\d{2}|(?<!${DEVANAGARI})${HINDI_MONTH}[\\s-]{0,3}\\d{1,2}[\\s,]{1,3}(?:19|20)\\d{2})(?!\\d)`,
+      "gid"
+    ),
+    group: 1,
+    validator: (val) => {
+      const [day, year] = val.match(/\d+/g);
+      const name = val.match(/[\u0900-\u096f\u0971-\u097f]+/)[0];
+      const month = HINDI_MONTHS.findIndex((m) => new RegExp(`^(?:${m})$`).test(name)) + 1;
+      return v.validDate(day, month, year);
     },
     priority: 75,
     severity: "high",

@@ -52,7 +52,7 @@ const INDIA_TYPES = [
   ["<code>ABHA</code>", "91-1234-5678-9012", "ABDM health ID format, ABHA address <code>name@abdm</code>"],
   ["<code>UAN</code>, <code>ESIC</code>, <code>RATION_CARD</code>", "UAN 100123456789", "Label nearby"],
   ["<code>OTP</code>, <code>PIN_SECRET</code>", "OTP is 482913, UPI PIN 4821", "Label nearby"],
-  ["<code>DATE_OF_BIRTH</code>", "DOB 12/05/1998", "Date after a birth label; real calendar date"],
+  ["<code>DATE_OF_BIRTH</code>", "DOB 12/05/1998, जन्म तिथि: 12 मई 1998", "Date after a birth label; real calendar date"],
   ["<code>PINCODE</code>", "Patna - 800001", "Label, or after one of 220+ cities and states"],
   ["<code>NAME</code>", "mera naam Priya Verma hai", "Intro phrases, labels, titles, S/O, 1,700-name dictionary, 10 languages"],
   ["<code>ADDRESS</code>", "Flat no 302, MG Road, Pune - 411001", "Labels, house and village markers, landmarks, PIN codes"],

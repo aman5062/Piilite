@@ -826,6 +826,24 @@ var BANKS = [
 ];
 var INSTITUTION = /\b(?:university|college|school|institute|academy|vidyalaya|vidya|mandir|road|street|nagar|sector|hospital|bank|ltd|limited|pvt|technologies|solutions|office)\b/i;
 var MONTHS = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
+var BIRTH_LABEL = "\\bdob\\b|\\bd\\.o\\.b\\.?|date\\s+of\\s+birth|birth\\s*date|\\bborn(?:\\s+on)?|janm(?:\\s*tithi|\\s*din)?";
+var HINDI_MONTHS = [
+  "\u091C\u0928(?:\u0935\u0930\u0940)?",
+  "(?:\u092B\u093C?|\u095E)\u0930(?:\u0935\u0930\u0940)?",
+  "\u092E\u093E\u0930\u094D\u091A",
+  "\u0905\u092A\u094D\u0930[\u0948\u0947]\u0932?",
+  "\u092E\u0908",
+  "\u091C\u0942\u0928",
+  "\u091C[\u0941\u0942]\u0932(?:\u093E[\u0908\u0907])?",
+  "\u0905\u0917(?:\u0938\u094D\u0924)?",
+  "\u0938\u093F\u0924(?:\u0902\u092C\u0930|\u092E\u094D\u092C\u0930)?",
+  "\u0905\u0915\u094D[\u091F\u0924][\u0942\u0941](?:\u092C\u0930)?",
+  "\u0928\u0935(?:\u0902\u092C\u0930|\u092E\u094D\u092C\u0930)?",
+  "\u0926\u093F\u0938(?:\u0902\u092C\u0930|\u092E\u094D\u092C\u0930)?"
+];
+var HINDI_MONTH = `(?:${HINDI_MONTHS.join("|")})[.\u0970]?`;
+var DEVANAGARI = "[\u0900-\u0963\u0971-\u097F\u200C\u200D]";
+var HINDI_BIRTH_LABEL = `(?<!${DEVANAGARI})\u091C\u0928\u094D\u092E(?!\\s*\u092A\u094D\u0930\u092E\u093E\u0923)(?:\\s*(?:\u0924\u093F\u0925[\u093F\u0940]|\u0926\u093F\u0928\u093E\u0902\u0915|\u0926\u093F\u0935\u0938|\u0926\u093F\u0928|\u0924\u093E\u0930\u0940\u0916)|[\u093E\u0947\u0940])?(?!${DEVANAGARI})`;
 var noState = (value) => {
   const code = value.slice(0, 2).toUpperCase();
   return STATE_SET.has(code) ? code : null;
@@ -1161,7 +1179,7 @@ var indiaPatterns = [
   {
     type: "DATE_OF_BIRTH",
     regex: new RegExp(
-      `(?:\\bdob\\b|\\bd\\.o\\.b\\.?|date\\s+of\\s+birth|birth\\s*date|\\bborn(?:\\s+on)?|janm(?:\\s*tithi|\\s*din)?|\u091C\u0928\u094D\u092E(?:\\s*\u0924\u093F\u0925\u093F)?)[^0-9A-Za-z\\n]{0,12}?(?:is\\s+|hai\\s+)?(\\d{1,2}[\\/.\\-]\\d{1,2}[\\/.\\-](?:19|20)?\\d{2}|(?:19|20)\\d{2}-\\d{2}-\\d{2}|\\d{1,2}(?:st|nd|rd|th)?[\\s-]+(?:${MONTHS})[a-z]*[,'\u2019]?[\\s-]*['\u2019]?(?:19|20)?\\d{2}|(?:${MONTHS})[a-z]*\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+(?:19|20)\\d{2})(?!\\d)`,
+      `(?:${BIRTH_LABEL}|\u091C\u0928\u094D\u092E(?:\\s*\u0924\u093F\u0925\u093F)?)[^0-9A-Za-z\\n]{0,12}?(?:is\\s+|hai\\s+)?(\\d{1,2}[\\/.\\-]\\d{1,2}[\\/.\\-](?:19|20)?\\d{2}|(?:19|20)\\d{2}-\\d{2}-\\d{2}|\\d{1,2}(?:st|nd|rd|th)?[\\s-]+(?:${MONTHS})[a-z]*[,'\u2019]?[\\s-]*['\u2019]?(?:19|20)?\\d{2}|(?:${MONTHS})[a-z]*\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+(?:19|20)\\d{2})(?!\\d)`,
       "gid"
     ),
     group: 1,
@@ -1171,6 +1189,23 @@ var indiaPatterns = [
       const iso = val.match(/^(\d{4})-(\d{2})-(\d{2})$/);
       if (iso) return validDate(iso[3], iso[2], iso[1]);
       return true;
+    },
+    priority: 75,
+    severity: "high"
+  },
+  {
+    // Hindi month names: "जन्म तिथि: 12 मई 1998", "जन्म: मई 12, 1998"
+    type: "DATE_OF_BIRTH",
+    regex: new RegExp(
+      `(?:${BIRTH_LABEL}|${HINDI_BIRTH_LABEL})[^0-9A-Za-z\\n\u0964]{0,12}?(?:is\\s+|hai\\s+)?(\\d{1,2}[\\s.,\\/-]{0,3}${HINDI_MONTH}[\\s.,\\/-]{0,3}['\u2019]?(?:19|20)?\\d{2}|(?<!${DEVANAGARI})${HINDI_MONTH}[\\s-]{0,3}\\d{1,2}[\\s,]{1,3}(?:19|20)\\d{2})(?!\\d)`,
+      "gid"
+    ),
+    group: 1,
+    validator: (val) => {
+      const [day, year] = val.match(/\d+/g);
+      const name = val.match(/[\u0900-\u096f\u0971-\u097f]+/)[0];
+      const month = HINDI_MONTHS.findIndex((m) => new RegExp(`^(?:${m})$`).test(name)) + 1;
+      return validDate(day, month, year);
     },
     priority: 75,
     severity: "high"
@@ -2488,7 +2523,7 @@ function escapeRe(s) {
 }
 function mask(value, type, opts) {
   const ch = opts.maskChar;
-  if (opts.mode === "mask-all" || FULLY_MASKED.test(type)) return value.replace(/[\p{L}\p{N}]/gu, ch);
+  if (opts.mode === "mask-all" || FULLY_MASKED.test(type)) return value.replace(/[\p{L}\p{M}\p{N}]/gu, ch);
   if (type === "EMAIL" && value.includes("@")) {
     const [user, domain] = value.split("@");
     return user[0] + ch.repeat(Math.max(1, user.length - 1)) + "@" + domain;
