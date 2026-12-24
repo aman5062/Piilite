@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
 
 - **Fixed:** `piilite/openai` and `piilite/anthropic` sent raw text when the client was not the official SDK class (an own
   wrapper or a mock object). Such clients are masked too, and their unsupported methods throw. The official SDKs were

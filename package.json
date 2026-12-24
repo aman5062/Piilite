@@ -1,6 +1,6 @@
 {
   "name": "piilite",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "PII detection, redaction and masking for JavaScript and LLM apps. Finds Aadhaar, PAN, GSTIN, UPI, Indian phone numbers, names, addresses, OTPs and API keys. Zero dependencies. Works with OpenAI, Anthropic, Vercel AI SDK, LangChain, pino, winston, Express, a CLI and MCP.",
   "type": "module",
   "main": "./dist/index.cjs",
