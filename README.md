@@ -9,6 +9,8 @@
 **PII detection, redaction and masking for JavaScript and LLM apps, with first-class support for Indian data.
 Zero dependencies.**
 
+![A user message with a name, Aadhaar, PAN and phone number is masked before the AI model sees it, and the reply is restored](https://aman5062.github.io/Piilite/assets/demo.gif)
+
 **Docs and live playground: [aman5062.github.io/Piilite](https://aman5062.github.io/Piilite/)** · **npm: [piilite](https://www.npmjs.com/package/piilite)**
 
 piilite finds and masks personal data before it reaches your logs, your database or an AI model:
