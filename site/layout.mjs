@@ -205,6 +205,7 @@ export function render(page, ctx) {
 <title>${title}</title>
 <meta name="description" content="${desc}">
 <link rel="canonical" href="${url}">
+<meta name="google-site-verification" content="WSMy9g1bPSE7iUM5nFPSMFDIXiBkHrDGcIuBV-TIxZE">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <meta name="author" content="${esc(AUTHOR.name)}">
 <meta name="keywords" content="${esc((page.keywords ?? ctx.keywords).join(", "))}">
